@@ -40,7 +40,7 @@
   }
 
   const normalize = s => str(s).normalize('NFKC').trim().replace(/\s+/g,'').toLowerCase();
-  const defaultCompare = () => [{id:newid(),name:'',amount:'',unit:'g',price:''},{id:newid(),name:'',amount:'',unit:'g',price:''}];
+  const defaultCompare = () => [{id:newid(),name:'',amount:'',unit:'',price:''},{id:newid(),name:'',amount:'',unit:'',price:''}];
   function seed(){return {
     trialSchema:2,
     labels:[{id:'vegetable',name:'野菜'},{id:'drink',name:'飲料'},{id:'seasoning',name:'調味料'}],
@@ -98,7 +98,7 @@
       reducedTax:Number.isFinite(Number(data?.reducedTax))?Number(data.reducedTax):8,
       compareDate:dateJST(),compareLayoutVersion:1,
       // Reset legacy same-day trial comparison so former tax-exclusive entries are not mistaken for tax-included prices.
-      compareRows:data?.compareLayoutVersion===1 && data?.compareDate===dateJST() && Array.isArray(data.compareRows)?data.compareRows.map(r=>({id:str(r.id||newid()),name:str(r.name??r.info??'').slice(0,80),amount:r.amount??'',unit:str(r.unit||'g').slice(0,12),price:r.price??''})):defaultCompare(),trialSchema:2};
+      compareRows:data?.compareLayoutVersion===1 && data?.compareDate===dateJST() && Array.isArray(data.compareRows)?data.compareRows.map(r=>({id:str(r.id||newid()),name:str(r.name??r.info??'').slice(0,80),amount:r.amount??'',unit:(!str(r.name??r.info??'').trim() && (r.amount??'')==='' && (r.price??'')==='' && r.unit==='g')?'':str(r.unit??'').slice(0,12),price:r.price??''})):defaultCompare(),trialSchema:2};
   }
   function load(){try{const value=sessionStorage.getItem(SESSION_KEY);return value?migrate(JSON.parse(value)):seed();}catch{return seed();}}
   let state=load();let activePage='home';let activeRegisterMode='single';let bulkRows=[];
@@ -373,7 +373,7 @@
   }
   function renderCompare(){
     if(!Array.isArray(state.compareRows))state.compareRows=[];
-    while(state.compareRows.length<2)state.compareRows.push({id:newid(),name:'',amount:'',unit:'g',price:''});
+    while(state.compareRows.length<2)state.compareRows.push({id:newid(),name:'',amount:'',unit:'',price:''});
     $('compareRows').innerHTML=state.compareRows.map((r,i)=>{
       return `<div class="compare-row" data-compare-id="${html(r.id)}">
         <div class="compare-row-head"><b>商品 ${i+1}</b>${state.compareRows.length>2?`<button type="button" class="compare-remove" data-remove-compare="${html(r.id)}" aria-label="商品 ${i+1} を比較から削除">×</button>`:''}</div>
@@ -421,7 +421,7 @@
     state.defaultMode=$('defaultKind').value==='bulk'?'bulk':'single';state.defaultPriceType=$('defaultPriceType').value==='ex'?'ex':'inc';
     save();$('settingsDialog').close();toast('設定を保存しました。');
   }
-  function emptyBulkRow(){return {id:newid(),name:'',info:'',amount:'',unit:'g',price:'',special:'',labelId:''};}
+  function emptyBulkRow(){return {id:newid(),name:'',info:'',amount:'',unit:'',price:'',special:'',labelId:''};}
   function switchRegisterMode(mode){
     activeRegisterMode=$('editId').value?'single':(mode==='bulk'?'bulk':'single');
     $('singleFields').classList.toggle('hidden',activeRegisterMode!=='single');$('bulkFields').classList.toggle('hidden',activeRegisterMode!=='bulk');
@@ -442,7 +442,7 @@
     $('editItemSummary').classList.toggle('hidden',!editing);
     $('registerTabs').classList.toggle('hidden',editing);
     $('itemName').value=p?.name||'';$('itemInfo').value=p?.info||'';$('itemStore').value=p?.store||'';
-    $('itemAmount').value=p?.amount??'';$('itemUnit').value=p?.unit||'g';$('itemPrice').value=p?.price??'';$('itemSpecial').value=p?.special||'';
+    $('itemAmount').value=p?.amount??'';$('itemUnit').value=p?.unit??'';$('itemPrice').value=p?.price??'';$('itemSpecial').value=p?.special||'';
     $('itemTaxMode').value=p?.taxMode||state.defaultPriceType;fillTax($('itemTax'),p?.tax??state.reducedTax);
     updateLabelOptions();$('itemLabel').value=p?.labelId||'';
     $('removeItem').classList.toggle('hidden',!p);
@@ -750,7 +750,7 @@
   $('testAuthScreen').addEventListener('click',()=>{$('settingsDialog').close();showAuth();});
   $('addCompareRow').addEventListener('click',()=>{
     if(!Array.isArray(state.compareRows))state.compareRows=defaultCompare();
-    const added={id:newid(),name:'',amount:'',unit:'g',price:''};
+    const added={id:newid(),name:'',amount:'',unit:'',price:''};
     state.compareRows.push(added);save();renderCompare();
     const entry=[...$('compareRows').querySelectorAll('[data-compare-id]')].find(x=>x.dataset.compareId===added.id);
     if(entry){entry.scrollIntoView({block:'nearest',behavior:'smooth'});entry.querySelector('[data-c-field="name"]')?.focus({preventScroll:true});}
