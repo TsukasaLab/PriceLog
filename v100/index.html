@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
   <title>PriceLog Ver.1.00 試験画面</title>
-  <link rel="stylesheet" href="./v100.css?v=1.00.6">
-  <script src="./v100.js?v=1.00.6" defer></script>
+  <link rel="stylesheet" href="./v100.css?v=1.00.8">
+  <script src="./v100.js?v=1.00.8" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
@@ -81,22 +81,18 @@
           <section class="panel feature-guide"><h2>使い方</h2><p>画面下部中央の丸い「＋ 登録」から商品を追加できます。登録済みの商品は商品一覧で検索・編集できます。画面右上の設定からVer.0.93に戻れます。</p></section>
         </section>
         <section id="pageProducts" class="page hidden">
-          <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>商品や店舗を検索して価格を確認できます。</p></div></div>
+          <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>種類ごとにまとめ、店舗・内容量別の価格を確認できます。</p></div></div>
           <div class="panel filters"><label class="sr-only" for="searchProducts">商品検索</label><input id="searchProducts" type="search" placeholder="商品名・店舗名で検索"><label class="sr-only" for="filterLabel">分類</label><select id="filterLabel"><option value="all">すべての分類</option></select><select id="sortProducts" aria-label="並べ替え"><option value="name">名前順</option><option value="recent">更新順</option><option value="price">価格が安い順</option></select></div>
           <div class="list-meta"><strong id="productSummary">商品一覧</strong><span id="productCount">0件</span></div>
           <div id="productScrollArea" class="product-scroll-area" tabindex="0" aria-label="商品一覧のスクロール領域"><div id="productItems" class="item-stack"></div></div>
         </section>
         <section id="pageCompare" class="page hidden">
-          <div class="page-heading"><div><small>COMPARE</small><h1>売り場比較</h1><p>容量と価格から税込単価を比較します。</p></div></div>
+          <div class="page-heading"><div><small>COMPARE</small><h1>売り場比較</h1><p>同じ種類の商品を、内容量当たりの価格で比較します。</p></div></div>
           <section class="panel compare-panel">
-            <div class="compare-common">
-              <label>比較する種類<input id="compareKind" data-suggest="name" autocomplete="off" placeholder="例：サラダ油"></label>
-              <label>店舗<input id="compareStore" data-suggest="store" autocomplete="off" placeholder="例：アオキ"></label>
-              <label>価格区分<select id="compareTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
-              <label>税率<select id="compareTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
-            </div>
-            <div class="panel-heading"><h2>本日の店頭価格</h2><button id="addCompareRow" class="outline small">＋比較商品</button></div>
-            <div id="compareRows" class="compare-rows"></div><div class="compare-hint" id="compareResult">容量と店頭価格を入力してください。</div>
+            <p class="compare-intro">本日の税込店頭価格を入力してください。登録商品には反映されません。</p>
+            <div class="panel-heading"><h2>比較する商品</h2><button id="addCompareRow" class="outline small" type="button">＋商品を追加</button></div>
+            <div id="compareRows" class="compare-rows"></div>
+            <div class="compare-hint" id="compareResult">2件以上入力すると単価を比較できます。</div>
           </section>
         </section>
         <section id="pageMemo" class="page hidden">

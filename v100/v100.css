@@ -147,3 +147,50 @@ textarea::placeholder{color:#adb8af}
 .unit-combo .unit-choices{flex:0 0 29px;min-width:29px;padding:0;border:1px solid #d5dfd7;border-radius:9px;background:#fff;color:#385b45;font-size:18px;line-height:1;cursor:pointer}
 .unit-combo .unit-choices:focus-visible{outline:3px solid #a6d7b7;outline-offset:1px}
 @media(max-width:510px){.compare-row{grid-template-columns:minmax(0,1fr) minmax(92px,.45fr)}}
+
+/* Ver.1.00 trial: simple in-store price comparison, four inputs per product only. */
+.compare-panel .compare-intro{margin:0 0 14px;color:var(--sub);font-size:12px;line-height:1.65}
+.compare-panel .compare-row{grid-template-columns:minmax(180px,1.7fr) minmax(95px,.9fr) minmax(85px,.8fr) minmax(130px,1.1fr);gap:11px}
+.compare-panel .compare-name{grid-column:1}
+.compare-panel .compare-amount{grid-column:2}
+.compare-panel .compare-unit{grid-column:3}
+.compare-panel .compare-price{grid-column:4}
+.compare-panel .compare-unit-price{grid-column:1/-1}
+@media(max-width:1000px){
+ .compare-panel .compare-row{grid-template-columns:minmax(0,1fr) minmax(100px,.6fr) minmax(115px,.7fr)}
+ .compare-panel .compare-name{grid-column:1/-1}
+ .compare-panel .compare-amount{grid-column:1}
+ .compare-panel .compare-unit{grid-column:2}
+ .compare-panel .compare-price{grid-column:3}
+}
+@media(max-width:580px){
+ .compare-panel .compare-row{grid-template-columns:minmax(0,1fr) 105px;gap:10px;padding:12px}
+ .compare-panel .compare-name{grid-column:1/-1}
+ .compare-panel .compare-amount{grid-column:1}
+ .compare-panel .compare-unit{grid-column:2}
+ .compare-panel .compare-price{grid-column:1/-1}
+ .compare-panel .compare-row label{font-size:12px}
+}
+
+/* Ver.1.00 trial: one group per 種類, one editable row per store/size. */
+.product-kind-group{border:1px solid #cfdfd1;background:#fff;border-radius:14px;overflow:hidden;margin-bottom:14px}
+.product-kind-head{background:#edf6ee;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid #d9e8db}
+.product-kind-head h2{font-size:16px;color:#2e6040;min-width:0;overflow-wrap:anywhere}
+.product-kind-head>span{font-size:12px;color:#567461;white-space:nowrap}
+.product-kind-rows{padding:0 12px}
+.product-kind-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,auto);column-gap:10px;row-gap:7px;align-items:center;padding:13px 2px;border-bottom:1px solid #e6ede6}
+.product-kind-line:last-child{border-bottom:0}
+.product-kind-description{min-width:0;display:grid;gap:4px;align-content:center}
+.product-kind-store{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.product-kind-store b{font-size:14px;overflow-wrap:anywhere}
+.product-kind-capacity{font-size:13px;color:#3b6b4c;white-space:nowrap}
+.product-kind-info,.product-kind-unit{font-size:12px;color:#5d6f62}
+.product-kind-line .sale-note{font-size:11px;color:#6a7355;white-space:pre-wrap;overflow-wrap:anywhere}
+.product-kind-description .chip{margin:2px 0 0;justify-self:start}
+.product-kind-price{text-align:right;white-space:nowrap;display:grid;gap:3px}
+.product-kind-price strong{font-size:16px;color:#2e7146}
+.product-kind-price small{font-size:10px;color:var(--sub)}
+.product-kind-actions{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.product-kind-actions button{background:white;border:1px solid #d5dfd7;border-radius:8px;padding:7px 10px;color:#3d6c4b;font-weight:600;font-size:12px}
+.product-kind-actions button:active{background:#edf6ee}
+@media(max-width:370px){.product-kind-head{padding:9px 10px}.product-kind-rows{padding:0 9px}.product-kind-line{grid-template-columns:minmax(0,1fr) 90px;column-gap:5px}.product-kind-price strong{font-size:15px}.product-kind-actions{gap:5px}}
