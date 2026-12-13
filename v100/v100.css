@@ -27,3 +27,28 @@
 .share-item span{display:grid;gap:4px;min-width:0;flex:1}
 .share-item small{font-weight:400;color:var(--sub)}
 @media(max-width:500px){.setting-grid-two{gap:8px}.modal-foot{padding:11px 15px}.label-manager-row{grid-template-columns:minmax(0,1fr) 31px 31px 48px;gap:4px}.label-manager-row button{font-size:11px!important}}
+
+
+/* Ver.1.00 試験画面：商品登録を下部中央のフローティングボタンに集約 */
+.floating-add{
+  position:fixed;left:50%;bottom:calc(23px + env(safe-area-inset-bottom));
+  transform:translateX(-50%);z-index:30;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  width:70px;height:70px;padding:3px;border-radius:50%;
+  background:var(--green);color:#fff;border:3px solid #fff;
+  box-shadow:0 5px 18px rgba(27,88,49,.36),0 0 0 1px rgba(59,132,80,.18);
+  font-weight:750;line-height:1;touch-action:manipulation;
+}
+.floating-add:hover{background:var(--green-dark);box-shadow:0 7px 19px rgba(27,88,49,.44)}
+.floating-add:active{transform:translateX(-50%) scale(.96)}
+.floating-add-plus{font-size:33px;line-height:33px;font-weight:400;margin-top:-2px}
+.floating-add-label{font-size:11px;letter-spacing:.06em;margin-top:1px}
+@media(min-width:741px){.content{padding-bottom:120px}.floating-add{bottom:24px}}
+@media(max-width:740px){
+  .bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .bottom-add-slot{display:block;min-width:0;pointer-events:none}
+  .floating-add{bottom:calc(20px + env(safe-area-inset-bottom));width:68px;height:68px}
+  .content{padding-bottom:145px}
+}
+@media(max-width:350px){.floating-add{width:62px;height:62px;bottom:calc(22px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:no-preference){.floating-add{transition:background-color .15s,box-shadow .15s,transform .12s}}

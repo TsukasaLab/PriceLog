@@ -60,7 +60,7 @@
   <div id="appShell" class="app-shell hidden">
     <header class="app-header">
       <div class="brand"><span class="brandmark">P</span><div><strong>PriceLog</strong><small>Ver.1.00 <span class="trial-tag">試験用</span></small></div></div>
-      <div class="header-actions"><span class="scope-tag" title="クラウド未接続">試験データ</span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button><button id="openAdd" class="primary top-add" type="button">＋登録</button></div>
+      <div class="header-actions"><span class="scope-tag" title="クラウド未接続">試験データ</span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
     </header>
     <div class="app-body">
       <aside class="side-nav" aria-label="メニュー">
@@ -78,10 +78,10 @@
             <button class="stat-card" data-jump="memo"><span>買い物メモ</span><strong id="statMemo">0<small> 件</small></strong><em>メモを開く</em></button>
           </div>
           <section class="panel"><div class="panel-heading"><h2>最近の商品</h2><button class="outline small" data-jump="products">すべて見る</button></div><div id="recentItems" class="item-stack"></div></section>
-          <section class="panel feature-guide"><h2>使い方</h2><p>「＋登録」から商品を追加できます。登録済みの商品は商品一覧で検索・編集できます。画面右上の設定からVer.0.93に戻れます。</p></section>
+          <section class="panel feature-guide"><h2>使い方</h2><p>画面下部中央の丸い「＋ 登録」から商品を追加できます。登録済みの商品は商品一覧で検索・編集できます。画面右上の設定からVer.0.93に戻れます。</p></section>
         </section>
         <section id="pageProducts" class="page hidden">
-          <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>商品や店舗を検索して価格を確認できます。</p></div><button class="primary" data-add="true">＋商品登録</button></div>
+          <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>商品や店舗を検索して価格を確認できます。</p></div></div>
           <div class="panel filters"><label class="sr-only" for="searchProducts">商品検索</label><input id="searchProducts" type="search" placeholder="商品名・店舗名で検索"><label class="sr-only" for="filterLabel">分類</label><select id="filterLabel"><option value="all">すべての分類</option></select><select id="sortProducts" aria-label="並べ替え"><option value="name">名前順</option><option value="recent">更新順</option><option value="price">価格が安い順</option></select></div>
           <div class="list-meta"><strong id="productSummary">商品一覧</strong><span id="productCount">0件</span></div>
           <div id="productItems" class="item-stack"></div>
@@ -96,7 +96,8 @@
         </section>
       </main>
     </div>
-    <nav class="bottom-nav" aria-label="画面切替"><button data-nav="home" class="nav active"><span>⌂</span>ホーム</button><button data-nav="products" class="nav"><span>▤</span>商品一覧</button><button data-nav="compare" class="nav"><span>≒</span>売り場比較</button><button data-nav="memo" class="nav"><span>☑</span>買い物メモ</button></nav>
+    <nav class="bottom-nav" aria-label="画面切替"><button data-nav="home" class="nav active"><span>⌂</span>ホーム</button><button data-nav="products" class="nav"><span>▤</span>商品一覧</button><span class="bottom-add-slot" aria-hidden="true"></span><button data-nav="compare" class="nav"><span>≒</span>売り場比較</button><button data-nav="memo" class="nav"><span>☑</span>買い物メモ</button></nav>
+    <button id="openAdd" class="floating-add" type="button" aria-label="商品登録" title="商品登録"><span class="floating-add-plus" aria-hidden="true">＋</span><span class="floating-add-label" aria-hidden="true">登録</span></button>
   </div>
 
   <dialog id="settingsDialog" class="modal" aria-labelledby="settingsHeading">
