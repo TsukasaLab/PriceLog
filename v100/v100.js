@@ -19,19 +19,24 @@
     const places = n!==0 && Math.abs(n)<0.0001 ? 10 : 6;
     return n.toLocaleString('ja-JP',{maximumFractionDigits:places});
   };
-  // Single list for individual registration, bulk registration and shelf comparison.
-  const UNIT_OPTIONS = [
-    ['重さ',['mg','g','kg','t']],
-    ['容量',['ml','cc','cl','dl','L']],
-    ['長さ',['mm','cm','m']],
-    ['面積',['cm²','m²']],
-    ['個数・その他',['個','点','枚','本','袋','箱','パック','セット','組','缶','瓶','束','玉','粒','錠','ロール','食','人前','包','切れ','杯','着','足','台','冊','巻','片']]
-  ];
-  const UNIT_SET = new Set(UNIT_OPTIONS.flatMap(([,list])=>list));
-  function unitOptions(selected='g') {
-    const known = UNIT_OPTIONS.map(([label,items])=>`<optgroup label="${html(label)}">${items.map(u=>`<option value="${html(u)}"${selected===u?' selected':''}>${html(u)}</option>`).join('')}</optgroup>`).join('');
-    // Keep older or imported custom units editable without silently converting them to g.
-    return UNIT_SET.has(selected) ? known : `<option value="${html(selected)}" selected>${html(selected)}（旧データ）</option>`+known;
+  // Unit fields accept free text. Suggestions contain only units actually used in this trial.
+  // Keep the entered unit unchanged; known measurement units are normalized only for calculations.
+  function usedUnitSuggestions() {
+    const counts=new Map();
+    const collect=(value)=>{
+      const unit=str(value).trim().slice(0,12);
+      if(!unit)return;
+      counts.set(unit,(counts.get(unit)||0)+1);
+    };
+    state.products.forEach(p=>collect(p.unit));
+    state.compareRows.forEach(r=>collect(r.unit));
+    bulkRows.forEach(r=>collect(r.unit));
+    // Preserve common typed defaults even if there are no saved rows yet.
+    collect($('itemUnit')?.value);
+    return [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ja')).map(([unit])=>unit);
+  }
+  function unitField({value='',field='',id=''}) {
+    return `<div class="unit-combo"><input ${id?`id="${html(id)}"`:''} ${field?`data-${field}-field="unit"`:''} data-suggest="unit" maxlength="12" autocomplete="off" placeholder="単位" aria-label="単位（自由入力）" value="${html(value)}"><button type="button" class="unit-choices" data-unit-choices aria-label="使用した単位から選択" aria-haspopup="listbox" aria-controls="suggestMenu">⌄</button></div>`;
   }
 
   const normalize = s => str(s).normalize('NFKC').trim().replace(/\s+/g,'').toLowerCase();
@@ -273,12 +278,11 @@
     $('compareTax').innerHTML=[...new Set([state.reducedTax,state.standardTax,0,state.compareTax])].map(v=>`<option value="${v}">${v}%</option>`).join('');
     $('compareTax').value=String(state.compareTax);
     $('compareRows').innerHTML=state.compareRows.map((r,i)=>{
-      const options=unitOptions(r.unit);
       return `<div class="compare-row" data-compare-id="${html(r.id)}">
         <div class="compare-row-head"><b>比較商品 ${i+1}</b><button type="button" class="compare-remove" data-remove-compare="${html(r.id)}" aria-label="比較商品を削除">×</button></div>
         <label class="compare-name">メーカー・商品名（任意）<input data-c-field="info" data-suggest="info" maxlength="80" value="${html(r.info)}" autocomplete="off" placeholder="例：メーカーA"></label>
         <label class="compare-amount">内容量<input data-c-field="amount" type="number" min="0.001" step="any" value="${html(r.amount)}" inputmode="decimal" placeholder="容量"></label>
-        <label class="compare-unit">単位<select data-c-field="unit">${options}</select></label>
+        <label class="compare-unit">単位${unitField({value:r.unit,field:'c'})}</label>
         <label class="compare-price">店頭価格（円）<input data-c-field="price" type="number" min="0" step="any" value="${html(r.price)}" inputmode="decimal" placeholder="価格"></label>
         <output class="compare-unit-price" aria-live="polite"></output>
       </div>`;
@@ -335,7 +339,7 @@
     $('editItemSummary').classList.toggle('hidden',!editing);
     $('registerTabs').classList.toggle('hidden',editing);
     $('itemName').value=p?.name||'';$('itemInfo').value=p?.info||'';$('itemStore').value=p?.store||'';
-    $('itemAmount').value=p?.amount??'';$('itemUnit').innerHTML=unitOptions(p?.unit||'g');$('itemUnit').value=p?.unit||'g';$('itemPrice').value=p?.price??'';$('itemSpecial').value=p?.special||'';
+    $('itemAmount').value=p?.amount??'';$('itemUnit').value=p?.unit||'g';$('itemPrice').value=p?.price??'';$('itemSpecial').value=p?.special||'';
     $('itemTaxMode').value=p?.taxMode||state.defaultPriceType;fillTax($('itemTax'),p?.tax??state.reducedTax);
     updateLabelOptions();$('itemLabel').value=p?.labelId||'';
     $('removeItem').classList.toggle('hidden',!p);
@@ -346,13 +350,12 @@
     $('productDialog').showModal();requestAnimationFrame(()=>(activeRegisterMode==='bulk'?$('bulkStore'):$('itemName')).focus());
   }
   function renderBulkRows(){
-    const opts=unit=>unitOptions(unit);
     $('bulkRows').innerHTML=bulkRows.map((r,i)=>`<div class="bulk-registration-row" data-bulk-id="${html(r.id)}">
       <div class="bulk-row-head"><b>商品 ${i+1}</b><button type="button" class="danger-outline small" data-remove-bulk="${html(r.id)}" ${bulkRows.length<=1?'disabled':''}>削除</button></div>
       <label class="bulk-type">種類<input data-b-field="name" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油" value="${html(r.name)}"></label>
       <label class="bulk-info">メーカー・商品名（任意）<input data-b-field="info" data-suggest="info" autocomplete="off" maxlength="80" placeholder="任意" value="${html(r.info)}"></label>
       <label class="bulk-amount">内容量<input data-b-field="amount" type="number" step="any" min="0.001" inputmode="decimal" placeholder="例：900" value="${html(r.amount)}"></label>
-      <label class="bulk-unit">単位<select data-b-field="unit">${opts(r.unit)}</select></label>
+      <label class="bulk-unit">単位${unitField({value:r.unit,field:'b'})}</label>
       <label class="bulk-price">通常価格（円）<input data-b-field="price" type="number" min="0" step="any" inputmode="decimal" placeholder="価格" value="${html(r.price)}"></label>
       <label class="bulk-special">特売情報（任意）<input data-b-field="special" data-suggest="special" autocomplete="off" maxlength="240" placeholder="例：2個で900円" value="${html(r.special)}"></label>
       <label class="bulk-label">ラベル<select class="js-label-select" data-b-field="labelId"><option value="">未分類</option>${state.labels.map(l=>`<option value="${html(l.id)}"${l.id===r.labelId?' selected':''}>${html(l.name)}</option>`).join('')}</select></label>
@@ -363,7 +366,7 @@
     $('productCalculated').textContent=price==null?'通常価格を入力してください。':`税込価格 ${yen(price)}円${basis?' ・ 単価 '+yenUnit(price/basis.quantity)+'円/'+basis.suffix:''}`;
   }
   function productInput(name,info,store,amount,unit,price,special,taxMode,tax,labelId,id=''){
-    return {id:id||newid(),name:name.trim(),info:info.trim(),store:store.trim(),amount:Number(amount),unit,price:Number(price),special:special.trim(),taxMode,tax:Number(tax),labelId,updatedAt:timestamp()};
+    return {id:id||newid(),name:name.trim(),info:info.trim(),store:store.trim(),amount:Number(amount),unit:str(unit).trim().slice(0,12),price:Number(price),special:special.trim(),taxMode,tax:Number(tax),labelId,updatedAt:timestamp()};
   }
   function validateProduct(p){return p.name&&p.store&&p.amount>0&&Number.isFinite(p.amount)&&Number.isFinite(p.price)&&p.price>=0&&p.unit&&Number.isFinite(p.tax)&&p.tax>=0;}
   function insertOrUpdate(products){
@@ -471,9 +474,10 @@
     });
   }
   // Free entry + suggestions on focus. Suggestions are only from Ver.1.00 trial data.
-  function getSuggestions(input){
+  function getSuggestions(input,showAll=false){
     const kind=input.dataset.suggest;const val=normalize(input.value);
     let list=[];
+    if(kind==='unit')list=usedUnitSuggestions();
     if(kind==='name')list=state.products.map(p=>p.name);
     if(kind==='store')list=[...state.products.map(p=>p.store),...state.memoStores];
     if(kind==='special')list=state.products.map(p=>p.special).filter(Boolean);
@@ -489,17 +493,17 @@
     const values=[];const used=new Set();
     for(const item of list){
       const x=typeof item==='string'?{value:item}:item;const key=normalize(x.value);
-      if(!key||used.has(key)||val&&!key.includes(val))continue;
-      used.add(key);values.push(x);if(values.length>=8)break;
+      if(!key||used.has(key)||(!showAll&&val&&!key.includes(val)))continue;
+      used.add(key);values.push(x);if(values.length>=(kind==='unit'?40:8))break;
     }
     return values;
   }
   function closeSuggestions(){
     $('suggestMenu').classList.add('hidden');$('suggestMenu').replaceChildren();suggestInput=null;
   }
-  function showSuggestions(input){
+  function showSuggestions(input,showAll=false){
     if(!input?.dataset?.suggest)return closeSuggestions();
-    const results=getSuggestions(input),menu=$('suggestMenu');
+    const results=getSuggestions(input,showAll),menu=$('suggestMenu');
     if(!results.length)return closeSuggestions();
     suggestInput=input;
     const host=input.closest('dialog')||document.body;
@@ -533,8 +537,14 @@
     if(!e.target.closest('#suggestMenu')&&!e.target.closest('[data-suggest]'))closeSuggestions();
   });
   document.addEventListener('click',e=>{
+    const dropdown=e.target.closest('[data-unit-choices]');
+    if(dropdown){
+      const input=dropdown.closest('.unit-combo')?.querySelector('[data-suggest="unit"]');
+      if(input){showSuggestions(input,true);}
+      return;
+    }
     const input=e.target.closest('[data-suggest]');
-    if(input){showSuggestions(input);return;}
+    if(input){showSuggestions(input,input.dataset.suggest==='unit');return;}
     if(!e.target.closest('#suggestMenu'))closeSuggestions();
   });
   document.addEventListener('input',e=>{

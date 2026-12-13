@@ -140,3 +140,10 @@ textarea::placeholder{color:#adb8af}
 .edit-item-summary{border:1px solid #d4e5d7;border-radius:10px;padding:10px 12px;margin:0 0 15px;background:#f3f9f4;color:#386348;line-height:1.5;font-size:13px;overflow-wrap:anywhere}
 /* Expanded native unit choices are grouped by measurement type; the selected value stays compact. */
 #itemUnit,[data-b-field="unit"],[data-c-field="unit"]{max-width:100%;text-overflow:ellipsis}
+
+/* Ver.1.00: free-text unit + compact dropdown of units actually used in the trial. */
+.unit-combo{display:flex;align-items:stretch;gap:5px;min-width:0;width:100%}
+.unit-combo input:not([type=checkbox]){min-width:0;flex:1;width:100%;padding:9px 7px}
+.unit-combo .unit-choices{flex:0 0 29px;min-width:29px;padding:0;border:1px solid #d5dfd7;border-radius:9px;background:#fff;color:#385b45;font-size:18px;line-height:1;cursor:pointer}
+.unit-combo .unit-choices:focus-visible{outline:3px solid #a6d7b7;outline-offset:1px}
+@media(max-width:510px){.compare-row{grid-template-columns:minmax(0,1fr) minmax(92px,.45fr)}}
