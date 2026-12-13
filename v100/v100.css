@@ -342,3 +342,60 @@ button.outline:hover,.choice-button:hover{background:#e9f3ec;border-color:#5b996
 /* よみがなは一括登録でも幅を確保し、確認しやすくする。 */
 .bulk-registration-row .bulk-reading{grid-column:span 2}
 @media(max-width:650px){.bulk-registration-row .bulk-reading{grid-column:1/-1}}
+
+
+/* Ver.1.00: compact product overview, inspired by the density of Ver.0.93.
+   Keep the lowest-price row visible and all other records inside the existing fold.
+   Scope all rules to the product page; no changes to memo, modal, or record formats. */
+#pageProducts .page-heading{margin-bottom:8px;align-items:center}
+#pageProducts .page-heading small,#pageProducts .page-heading p{display:none}
+#pageProducts .page-heading h1{font-size:20px;margin:0}
+#pageProducts .filters{padding:7px;gap:6px;margin-bottom:3px;border-width:1px;border-radius:9px}
+#pageProducts .filters input,#pageProducts .filters select{height:36px;padding:6px 9px;font-size:13px;border-radius:7px}
+#pageProducts .list-meta{margin:5px 3px 7px;font-size:12px}
+#pageProducts .product-scroll-area{padding:2px 1px 12px;border:0;background:transparent;border-radius:0;scrollbar-gutter:auto}
+#pageProducts #productItems{gap:0}
+#pageProducts .product-kind-group{border-width:1px;border-radius:9px;margin-bottom:5px;box-shadow:0 1px 4px rgba(28,63,35,.05)}
+#pageProducts .product-kind-group+.product-kind-group{margin-top:0}
+#pageProducts .product-kind-head{min-height:32px;padding:5px 10px;border-bottom-width:1px;gap:5px}
+#pageProducts .product-kind-head h2{font-size:14px;line-height:1.3;min-width:0}
+#pageProducts .product-kind-head>span{font-size:10px}
+#pageProducts .product-kind-rows{padding:0 8px}
+#pageProducts .product-kind-line{grid-template-columns:minmax(0,1fr) 113px;grid-template-rows:auto auto;column-gap:7px;row-gap:3px;align-items:start;padding:7px 2px 6px}
+#pageProducts .product-kind-line.is-kind-best{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px;border-left-width:3px}
+#pageProducts .product-kind-description{grid-column:1;grid-row:1 / span 2;display:flex;flex-wrap:wrap;align-content:start;align-items:center;gap:2px 7px;min-width:0}
+#pageProducts .product-kind-store{flex:1 0 100%;gap:4px;min-width:0;flex-wrap:wrap;align-items:center}
+#pageProducts .product-kind-store b{font-size:13px;min-width:0;overflow-wrap:anywhere}
+#pageProducts .product-kind-capacity{font-size:12px}
+#pageProducts .product-kind-store .store-illustration{width:23px;height:23px;margin:0;border-radius:6px}
+#pageProducts .product-kind-store .store-illustration svg{width:21px;height:21px}
+#pageProducts .kind-best-tag{font-size:9px;padding:0px 4px;line-height:1.5;border-radius:5px}
+#pageProducts .product-kind-info,#pageProducts .product-kind-unit{font-size:11px;line-height:1.3}
+#pageProducts .product-kind-description .chip{margin:0;padding:0 4px;font-size:10px;line-height:1.4;border-radius:4px}
+#pageProducts .product-kind-line .sale-note{font-size:10px;line-height:1.3}
+#pageProducts .product-kind-price{grid-column:2;grid-row:1;text-align:right;gap:0;align-self:start}
+#pageProducts .product-kind-price strong{font-size:15px;line-height:1.25}
+#pageProducts .product-kind-price small{font-size:10px}
+#pageProducts .product-kind-actions{grid-column:2;grid-row:2;display:flex;justify-content:flex-end;flex-wrap:nowrap;gap:3px;align-self:end;min-width:0}
+#pageProducts .product-kind-actions button{flex:1 1 0;min-width:0;min-height:27px;padding:3px 1px;border-radius:5px;font-size:10px;line-height:1.2;white-space:nowrap}
+/* Keep the original, accessible memo command; shorten only its visible label. */
+#pageProducts .product-kind-actions button[data-memo]{font-size:0;overflow:hidden}
+#pageProducts .product-kind-actions button[data-memo]::after{content:'メモ';font-size:10px;line-height:1.2}
+#pageProducts .kind-other-details{border-top-width:1px}
+#pageProducts .kind-other-details>summary{min-height:28px;font-size:11px;gap:5px;line-height:1.3}
+#pageProducts .kind-other-details>summary::after{font-size:12px}
+#pageProducts .kind-unit-notice{padding:4px 9px;font-size:10px}
+@media (min-width:740px){
+  #pageProducts .product-kind-line{grid-template-columns:minmax(0,1fr) 90px 163px;grid-template-rows:auto;align-items:center;gap:12px;padding:7px 4px}
+  #pageProducts .product-kind-description{grid-column:1;grid-row:1}
+  #pageProducts .product-kind-price{grid-column:2;grid-row:1}
+  #pageProducts .product-kind-actions{grid-column:3;grid-row:1;align-self:center}
+  #pageProducts .product-kind-actions button{font-size:11px;min-height:30px}
+}
+@media (max-width:370px){
+  #pageProducts .content{padding-left:8px;padding-right:8px}
+  #pageProducts .product-kind-line{grid-template-columns:minmax(0,1fr) 105px;column-gap:5px}
+  #pageProducts .product-kind-head{padding-left:8px;padding-right:8px}
+  #pageProducts .product-kind-rows{padding:0 6px}
+  #pageProducts .product-kind-line.is-kind-best{margin-left:-6px;margin-right:-6px;padding-left:6px;padding-right:6px}
+}
