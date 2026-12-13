@@ -4,11 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f5f6f3">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'; frame-src 'none'">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-pricelog-v093.png">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://icgwnxppibsbiciuyvjg.supabase.co https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
   <title>PriceLog Ver.1.00</title>
-  <link rel="stylesheet" href="./v100.css?v=1.00.10">
-  <script src="./v100.js?v=1.00.10" defer></script>
+  <link rel="stylesheet" href="./v100.css?v=1.00.11">
+  <script src="./cloud-v100.js?v=1.00.11" defer></script>
+  <script src="./v100.js?v=1.00.11" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
@@ -17,7 +20,7 @@
       
       <div id="authStart" class="auth-step">
         <h1>利用方法を選択</h1>
-        <p class="muted">アカウントなしでも機能をお試しいただけます。</p>
+        <p class="muted">アカウントなしでも全機能を利用できます。クラウド保存と共有にはログインが必要です。</p>
         <button id="chooseLogin" class="choice-button"><b>ログイン</b><small>登録済みのアカウントで利用</small></button>
         <button id="chooseRegister" class="choice-button"><b>新規登録</b><small>メールアドレスとパスワードで登録</small></button>
         <button id="chooseGuest" class="choice-button guest-choice"><b>ログインなしで使用</b><small>この端末で使用</small></button>
@@ -29,12 +32,12 @@
           <label>パスワード<span class="password-wrap"><input type="password" name="password" placeholder="パスワード" autocomplete="off" required><button type="button" class="reveal" aria-label="パスワードを表示" aria-pressed="false" title="パスワードの表示切替"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.4-5.6 9.8-5.6 9.8 5.6 9.8 5.6-3.4 5.6-9.8 5.6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M3 21L21 3"/></svg></button></span></label>
           <button class="primary full" type="submit">ログイン</button>
         </form>
-        <p class="hint">試験画面のため、実際のログインやクラウド接続は行いません。テスト用の架空の入力値を使用してください。</p>
+        <p class="hint"><button id="passwordForgot" class="text-button" type="button">パスワードを忘れた場合</button><button id="loginGoogle" class="outline full" type="button">既存のGoogleアカウントでログイン</button></p>
         <button class="text-button auth-back" type="button">利用方法の選択に戻る</button>
       </div>
       <div id="authRegister" class="auth-step hidden">
         <h1>新規登録</h1>
-        <p class="muted">最初にメールアドレスとパスワードを入力してください。テスト用の架空の入力値でお試しください。</p>
+        <p class="muted">Gmailアドレスと、PriceLog専用のパスワードを入力してください。Googleアカウントのパスワードは使用しないでください。</p>
         <form id="registerForm" novalidate>
           <label>Gmailアドレス<input type="email" name="email" placeholder="example@gmail.com" autocomplete="off" required></label>
           <label>パスワード<span class="password-wrap"><input type="password" name="password" placeholder="パスワード" autocomplete="off" minlength="8" required><button type="button" class="reveal" aria-label="パスワードを表示" aria-pressed="false" title="パスワードの表示切替"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.4-5.6 9.8-5.6 9.8 5.6 9.8 5.6-3.4 5.6-9.8 5.6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M3 21L21 3"/></svg></button></span></label>
@@ -52,6 +55,8 @@
         </form>
         <button id="backRegister" class="text-button" type="button">新規登録に戻る</button>
       </div>
+      <div id="authReset" class="auth-step hidden"><h1>パスワード再設定</h1><p class="muted">登録したGmailアドレスに再設定用のメールを送信します。</p><form id="resetForm"><label>Gmailアドレス<input type="email" name="email" placeholder="example@gmail.com" required></label><button class="primary full" type="submit">再設定メールを送る</button></form><button type="button" class="text-button auth-back">戻る</button></div>
+      <div id="authNewPassword" class="auth-step hidden"><h1>新しいパスワード</h1><form id="newPasswordForm"><label>新しいパスワード<input type="password" name="password" minlength="8" required autocomplete="new-password"></label><button class="primary full" type="submit">パスワードを変更</button></form></div>
       <p id="authMessage" class="notice hidden" role="status"></p>
       
     </section>
@@ -60,7 +65,7 @@
   <div id="appShell" class="app-shell hidden">
     <header class="app-header">
       <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00</small></div></div>
-      <div class="header-actions"><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
+      <div class="header-actions"><span id="syncStatus" class="sync-status" role="status"></span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
     </header>
     <div class="app-body">
       <aside class="side-nav" aria-label="メニュー">
@@ -123,18 +128,44 @@
         <section class="setting-section"><h3>商品登録</h3><label>初期状態<select id="defaultKind"><option value="single">個別登録</option><option value="bulk">一括登録</option></select></label></section>
         <section class="setting-section"><h3>商品ラベル</h3><button id="manageLabels" class="outline full" type="button">ラベル管理（追加・変更・並び替え）</button></section>
         <section class="setting-section"><h3>データ管理</h3>
-          <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button></div>
+          <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button><button id="importTrialData" class="outline full hidden" type="button">以前の試験版データを引き継ぐ</button></div>
           <input id="backupFileInput" class="hidden" type="file" accept=".json,application/json">
           <div class="setting-subhead">別の端末とのデータ共有</div>
           <div class="setting-button-stack"><button id="shareProducts" class="outline full" type="button">共有する商品を選ぶ</button><button id="mergeSharedData" class="outline full" type="button">共有データを追加する</button></div>
           <input id="sharedFileInput" class="hidden" type="file" accept=".json,application/json">
         </section>
         <section class="setting-section danger-section"><h3>商品データ削除</h3><p>表示中の商品情報を全て削除します。</p><button id="deleteAll" class="danger full" type="button">商品情報削除</button></section>
-        <section class="setting-section"><h3>アカウント</h3><button id="testAuthScreen" class="outline full" type="button">ログイン・新規登録画面を開く</button><p class="hint">クラウド保存・家族共有は、この試験画面では利用できません。</p></section>
+        <section class="setting-section"><h3>アカウント・保存先</h3><p class="hint">保存先の確認、クラウド同期、家族共有の設定ができます。</p><button id="accountManage" class="outline full" type="button">アカウント・保存先を管理</button></section>
       </div><div class="modal-foot"><button class="outline" data-close="settingsDialog" type="button">閉じる</button><button id="saveSettings" class="primary" type="button">設定を保存</button></div>
     </div>
   </dialog>
 
+  <dialog id="accountDialog" class="modal" aria-labelledby="accountHeading"><div class="modal-shell">
+    <div class="modal-head"><h2 id="accountHeading">アカウント・保存先</h2><button class="icon-button" data-close="accountDialog" type="button" aria-label="閉じる">×</button></div>
+    <div class="modal-body">
+      <div id="accountStatus" class="account-status"></div>
+      <div id="cloudControls" class="hidden">
+        <section class="setting-section"><h3>使用する保存先</h3><div id="cloudScopes" class="cloud-scope-list"></div></section>
+        <section class="setting-section"><h3>家族共有</h3><p class="hint">共有グループを作成し、招待コードを家族に知らせてください。Ver.0.93のグループとは別のものです。</p>
+          <div class="inline-controls"><input id="groupName" placeholder="共有グループ名" maxlength="40"><button id="createCloudGroup" class="outline" type="button">作成</button></div>
+          <div class="inline-controls"><input id="groupCode" placeholder="招待コード" maxlength="12"><button id="joinCloudGroup" class="outline" type="button">参加</button></div>
+        </section>
+        <section class="setting-section"><h3>同期</h3><p id="cloudSyncDetail" class="hint"></p>
+          <button id="syncNow" class="outline full" type="button">同期を再試行</button>
+          <button id="loadCloudLatest" class="outline full" type="button">クラウドの最新版を読み込む</button>
+          <button id="preferLocalConflict" class="danger-outline full hidden" type="button">競合時：端末のデータで上書き</button>
+        </section>
+        <section class="setting-section"><h3>データの引き継ぎ</h3><button id="importGuestData" class="outline full" type="button">この端末のローカルデータを取り込む</button><p class="hint">空のクラウド保存先にのみ取り込めます。Ver.0.93からの引き継ぎは「データ管理 → インポート」からバックアップを選択してください。</p></section>
+        <button id="switchGuest" class="outline full" type="button">端末内保存へ切り替える</button>
+        <button id="signOut" class="outline full" type="button">ログアウト</button>
+      </div>
+      <div id="guestControls" class="hidden"><p class="hint">端末内だけに保存されています。クラウド保存や家族共有を利用する場合はログインしてください。</p><button id="goCloud" class="primary full" type="button">ログイン・新規登録へ</button></div>
+      <div id="accountError" class="notice hidden" role="status"></div>
+    </div>
+    <div class="modal-foot"><button class="outline" data-close="accountDialog" type="button">閉じる</button></div>
+  </div></dialog>
+
+  <dialog id="historyDialog" class="modal" aria-labelledby="historyHeading"><div class="modal-shell"><div class="modal-head"><h2 id="historyHeading">価格変更履歴</h2><button class="icon-button" type="button" data-close="historyDialog" aria-label="閉じる">×</button></div><div class="modal-body"><div id="historyContent" class="history-items"></div></div><div class="modal-foot"><button class="outline" type="button" data-close="historyDialog">閉じる</button></div></div></dialog>
   <dialog id="labelManagerDialog" class="modal" aria-labelledby="labelManagerHeading">
     <div class="modal-shell"><div class="modal-head"><h2 id="labelManagerHeading">ラベル管理</h2><button class="icon-button" data-close="labelManagerDialog" aria-label="閉じる" type="button">×</button></div>
       <div class="modal-body">

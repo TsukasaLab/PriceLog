@@ -1,10 +1,18 @@
 (() => {
   'use strict';
-  // Ver.1.00 trial only. No localStorage, IndexedDB, Supabase, service-worker or network calls.
-  const SESSION_KEY = 'pricelog_v100_screen_test_session_v1';
+  // Ver.1.00 production-capable local-first app. Dedicated v100 storage and tables only.
+  const SESSION_KEY = 'pricelog_v100_screen_test_session_v1'; // read only on explicit trial migration
   const ACCESS_KEY = 'pricelog_v100_screen_test_entry_v1';
-  const BACKUP_FORMAT = 'PriceLog.v100.trial.backup';
-  const SHARE_FORMAT = 'PriceLog.v100.trial.share';
+  const BACKUP_FORMAT = 'PriceLog.v100.backup';
+  const OLD_BACKUP_FORMAT = 'PriceLog.v100.trial.backup';
+  const MODE_KEY='pricelog_v100_prod_mode_v1';
+  const GUEST_KEY='pricelog_v100_prod_guest_v1';
+  const CLOUD_KEY='pricelog_v100_prod_cloud_v1_';
+  const CLOUD_SCOPE_KEY='pricelog_v100_prod_last_scope_v1_';
+  const LAST_USER_KEY='pricelog_v100_last_signed_in_user_v1';
+  const OFFER_MIGRATION_KEY='pricelog_v100_local_migration_offered_';
+  const SHARE_FORMAT = 'PriceLog.v100.share';
+  const OLD_SHARE_FORMAT = 'PriceLog.v100.trial.share';
   const $ = id => document.getElementById(id);
   const str = x => String(x ?? '');
   const html = x => str(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -60,9 +68,11 @@
     const special=str(p.special ?? (p.salePrice!==''&&p.salePrice!=null?`特売：${p.salePrice}円（旧データ）`:''));
     return {id:str(p.id||newid()).slice(0,100),name:str(p.name).trim().slice(0,80),info:str(p.info).trim().slice(0,80),
       store:str(p.store).trim().slice(0,60),amount:Number(p.amount)>0?Number(p.amount):1,
-      unit:str(p.unit||'個').slice(0,12),price:p.price===''?0:Math.max(0,Number(p.price)||0),
+      unit:str(p.unit||'個').slice(0,12),price:p.price===''||p.price==null?'':Math.max(0,Number(p.price)||0),
       special:special.slice(0,240),taxMode:p.taxMode==='ex'?'ex':'inc',tax:Number(p.tax)>=0?Number(p.tax):8,
-      labelId:str(p.labelId||''),updatedAt:str(p.updatedAt||timestamp())};
+      labelId:str(p.labelId||''),updatedAt:str(p.updatedAt||timestamp()),
+      history:Array.isArray(p.history)?p.history.slice(0,500).map(x=>({...x})):[],
+      legacyHistory:Array.isArray(p.legacyHistory)?p.legacyHistory.slice(0,1000).map(x=>({...x})):[]};
   }
   function cloneProducts(list){
     if(!Array.isArray(list))return [];
@@ -88,7 +98,7 @@
     }).filter(Boolean);
   }
   function migrate(data){
-    const s=seed(),products=cloneProducts(data?.products||s.products),labels=cloneLabels(data?.labels||s.labels);
+    const s=emptyState(),products=cloneProducts(data?.products||s.products),labels=cloneLabels(data?.labels||s.labels);
     const memoItems=normalizeMemoItems(data||{},products);
     const memoStores=[...new Set([...(Array.isArray(data?.memoStores)?data.memoStores:[]),...memoItems.map(x=>x.store)].map(x=>str(x).trim()).filter(Boolean))];
     return {...s,labels,products,memoItems,memoStores: data?.trialSchema===2?memoStores: [...new Set([...memoStores,...s.memoStores])],
@@ -100,38 +110,184 @@
       // Reset legacy same-day trial comparison so former tax-exclusive entries are not mistaken for tax-included prices.
       compareRows:data?.compareLayoutVersion===1 && data?.compareDate===dateJST() && Array.isArray(data.compareRows)?data.compareRows.map(r=>({id:str(r.id||newid()),name:str(r.name??r.info??'').slice(0,80),amount:r.amount??'',unit:(!str(r.name??r.info??'').trim() && (r.amount??'')==='' && (r.price??'')==='' && r.unit==='g')?'':str(r.unit??'').slice(0,12),price:r.price??''})):defaultCompare(),trialSchema:2};
   }
-  function load(){try{const value=sessionStorage.getItem(SESSION_KEY);return value?migrate(JSON.parse(value)):seed();}catch{return seed();}}
-  let state=load();let activePage='home';let activeRegisterMode='single';let bulkRows=[];
+  function emptyState(){const x=seed();return {...x,products:[],labels:[],memoItems:[],memoStores:[],compareRows:defaultCompare()};}
+  let currentMode='';
+  try{currentMode=localStorage.getItem(MODE_KEY)||'';}catch{}
+  function loadGuest(){try{const raw=localStorage.getItem(GUEST_KEY);return raw?migrate(JSON.parse(raw)):emptyState();}catch{return emptyState();}}
+  let state=currentMode==='guest'?loadGuest():emptyState();let activePage='home';let activeRegisterMode='single';let bulkRows=[];
   let pendingRegistration=null,confirmAction=null,shareSelected=new Set(),suggestInput=null,toastTimer=null;
-  const save=()=>{try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(state));}catch{toast('試験データの一時保存に失敗しました。');}};
+  let currentUser=null,scope={type:'personal'},cloudDoc=null,cloudDirty=false,cloudConflict=false;
+  let cloudTimer=null,cloudPoll=null,cloudBusy=false,saveSequence=0,scopeEpoch=0,cloudAlert='',storageError='';
+  const cloud=window.PriceLogCloud100;
+  const scopeId=()=>scope.type==='group'?`group_${scope.id}`:'personal';
+  const cloudCacheKey=()=>CLOUD_KEY+(currentUser?.id||'unknown')+'_'+scopeId();
+  function cacheCloud(){
+    if(!currentUser)return;
+    try{localStorage.setItem(cloudCacheKey(),JSON.stringify({data:state,doc:cloudDoc,dirty:cloudDirty}));}
+    catch(e){reportStorageFailure();}
+  }
+  function reportStorageFailure(){
+    storageError='端末保存に失敗しました。容量またはブラウザの設定を確認し、JSONでバックアップしてください。';
+    const el=$('syncStatus');if(el){el.textContent='端末保存に失敗しました。容量またはブラウザの設定を確認し、JSONでバックアップしてください。';el.classList.add('sync-warning');}
+  }
+  function sharedSnapshot(){
+    const snapshot=structuredClone(state);
+    // 売り場比較はその日その端末で使うデータ。家族共有には送信しない。
+    delete snapshot.compareRows;delete snapshot.compareDate;delete snapshot.compareLayoutVersion;
+    return snapshot;
+  }
+  function withDeviceCompare(remote,cached){
+    const next=migrate(remote);const own=cached?.data;
+    if(own?.compareDate===dateJST()&&Array.isArray(own.compareRows)){
+      next.compareDate=own.compareDate;next.compareRows=own.compareRows;
+    }else {next.compareDate=dateJST();next.compareRows=defaultCompare();}
+    return next;
+  }
+  function save(){
+    try{
+      storageError='';
+      if(currentMode==='cloud'&&currentUser){saveSequence++;cloudDirty=true;cacheCloud();scheduleCloudSave();}
+      else localStorage.setItem(GUEST_KEY,JSON.stringify(state));
+    }catch(e){reportStorageFailure();}
+    updateScopeStatus();
+  }
+  function updateScopeStatus(){
+    const el=$('syncStatus');if(!el)return;
+    el.classList.toggle('sync-warning',cloudConflict || !!cloudAlert || !!storageError);
+    if(storageError){el.textContent=storageError;return;}
+    if(currentMode==='cloud')el.textContent=cloudConflict?'同期競合：他の端末が更新しています。アカウントから解決してください。':
+      cloudAlert?'未同期：'+cloudAlert:cloudDirty?'端末に保存済み・クラウド同期待ち':
+      `クラウド保存済み（${scope.type==='group'?'家族共有':'自分だけ'}）`;
+    else el.textContent='端末内に保存（クラウド共有なし）';
+  }
+  function showSaveError(error){cloudAlert=error?.message||'ネットワーク接続を確認してください。';updateScopeStatus();}
+  function scheduleCloudSave(){
+    if(currentMode!=='cloud'||cloudConflict||!currentUser)return;
+    clearTimeout(cloudTimer);
+    cloudTimer=setTimeout(()=>flushCloud(),900);
+  }
+  async function flushCloud(){
+    if(cloudBusy||!cloudDirty||cloudConflict||currentMode!=='cloud'||!currentUser)return;
+    cloudBusy=true;const epoch=scopeEpoch,record=sharedSnapshot(),doc=cloudDoc,version=saveSequence;
+    try{
+      const result=await cloud.writeDoc(scope,doc,record);
+      if(epoch!==scopeEpoch)return;
+      cloudDoc={id:result.id,revision:result.revision,updated_at:result.updated_at};
+      cloudAlert='';
+      // Do not mark a later local edit as synchronized.
+      if(saveSequence===version)cloudDirty=false;
+      cacheCloud();updateScopeStatus();
+      if(cloudDirty)scheduleCloudSave();
+    }catch(e){
+      if(epoch!==scopeEpoch)return;
+      if(e.code==='CONFLICT')cloudConflict=true;
+      showSaveError(e);cacheCloud();
+    }finally{cloudBusy=false;}
+  }
+  async function checkCloudUpdates(){
+    if(currentMode!=='cloud'||!currentUser||cloudBusy||document.querySelector('dialog[open]'))return;
+    try{
+      const doc=await cloud.fetchDoc(scope);
+      if(!doc||Number(doc.revision)<=Number(cloudDoc?.revision||0))return;
+      if(cloudDirty){cloudConflict=true;cloudAlert='他の端末で変更されました。';updateScopeStatus();return;}
+      cloudDoc={id:doc.id,revision:doc.revision,updated_at:doc.updated_at};state=withDeviceCompare(doc.data,{data:state});
+      cacheCloud();renderAll();updateScopeStatus();
+    }catch(e){if(cloudDirty)showSaveError(e);}
+  }
+  function cloudCache(){try{return JSON.parse(localStorage.getItem(cloudCacheKey())||'null');}catch{return null;}}
+  async function openCloudScope(nextScope){
+    if(!currentUser)throw Error('ログインが必要です。');
+    clearTimeout(cloudTimer);scopeEpoch++;scope=nextScope;
+    localStorage.setItem(CLOUD_SCOPE_KEY+currentUser.id,JSON.stringify(scope));
+    const cached=cloudCache();let remote=null;
+    try{remote=await cloud.fetchDoc(scope);cloudAlert='';}catch(e){
+      if(!cached)throw e;
+      cloudAlert='接続できないため端末内の保存済みデータを表示しています。';
+    }
+    currentMode='cloud';localStorage.setItem(MODE_KEY,'cloud');
+    cloudDoc=remote?{id:remote.id,revision:remote.revision,updated_at:remote.updated_at}:cached?.doc||null;
+    cloudConflict=false;
+    if(cached?.dirty){
+      state=migrate(cached.data);cloudDirty=true;
+      if(remote&&Number(remote.revision)!==Number(cached?.doc?.revision||0)){
+        cloudConflict=true;cloudDoc=cached.doc||null;cloudAlert='別の端末の更新と競合しています。';
+      }
+      else scheduleCloudSave();
+    }else if(remote){state=withDeviceCompare(remote.data,cached);cloudDirty=false;}
+    else if(cached){state=migrate(cached.data);cloudDirty=false;}
+    else{state=emptyState();cloudDirty=false;}
+    cacheCloud();renderAll();showApp();updateScopeStatus();
+    if(!cloudPoll)cloudPoll=setInterval(checkCloudUpdates,15000);
+    if(scope.type==='personal'&&!cloudDirty&&!state.products.length&&!state.memoItems.length){
+      const guest=loadGuest(),key=OFFER_MIGRATION_KEY+currentUser.id;
+      if(guest.products.length&&!localStorage.getItem(key)){
+        localStorage.setItem(key,'1');
+        setTimeout(()=>{
+          if(currentMode!=='cloud'||scope.type!=='personal'||state.products.length)return;
+          if(confirm(`端末に${guest.products.length}件の商品データがあります。個人クラウドへコピーしますか？
+※端末内の元データは残ります。`)){
+            setCurrentData(guest);toast('端末のデータをクラウドへコピーしています。同期状態をご確認ください。');
+          }
+        },0);
+      }
+    }
+  }
+  async function enterCloud(){
+    currentUser=cloud?.getUser?.();if(!currentUser)throw Error('ログインしてください。');
+    let last={type:'personal'};
+    try{last=JSON.parse(localStorage.getItem(CLOUD_SCOPE_KEY+currentUser.id)||'null')||last;}catch{}
+    try{await openCloudScope(last);}catch(e){
+      if(last.type==='group')await openCloudScope({type:'personal'});else throw e;
+    }
+  }
+  function enterCloudOffline(){
+    try{
+      const previous=JSON.parse(localStorage.getItem(LAST_USER_KEY)||'null');if(!previous?.id)return false;
+      currentUser=previous;scope=JSON.parse(localStorage.getItem(CLOUD_SCOPE_KEY+previous.id)||'null')||{type:'personal'};
+      const cached=cloudCache();if(!cached?.data)return false;
+      currentMode='cloud';cloudDoc=cached.doc||null;state=migrate(cached.data);
+      cloudDirty=!!cached.dirty;cloudConflict=false;cloudAlert='オフラインです。端末内のデータは利用できますが、同期できません。';
+      renderAll();showApp();updateScopeStatus();return true;
+    }catch{return false;}
+  }
+  function enterGuest(){
+    clearTimeout(cloudTimer);scopeEpoch++;if(cloudPoll){clearInterval(cloudPoll);cloudPoll=null;}
+    currentMode='guest';localStorage.setItem(MODE_KEY,'guest');
+    state=loadGuest();renderAll();showApp();updateScopeStatus();
+  }
+  function getOldTrial(){try{const d=sessionStorage.getItem(SESSION_KEY);return d?JSON.parse(d):null;}catch{return null;}}
+  function setCurrentData(next){state=migrate(next);save();renderAll();}
+  function toast(message){const e=$('toast');e.textContent=message;e.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.add('hidden'),3100);}
+
   function toast(message){const e=$('toast');e.textContent=message;e.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.add('hidden'),2400);}
   function gross(price,mode,tax){if(price===''||price==null||!Number.isFinite(Number(price))||Number(price)<0)return null;return Number(price)*(mode==='ex'?1+Number(tax)/100:1);}
   function actualPrice(p){return gross(p.price,p.taxMode,p.tax);}
   function unitBasis(n,unit){
     const a=Number(n);if(!Number.isFinite(a)||a<=0)return null;
     // Compare compatible quantities using a shared smallest display unit.
+    const normalizedUnit=str(unit).normalize('NFKC').trim();
+    const u=normalizedUnit.toLowerCase();
     const mass={mg:0.001,g:1,kg:1000,t:1000000};
-    const volume={ml:1,cc:1,cl:10,dl:100,L:1000};
+    const volume={ml:1,cc:1,cl:10,dl:100,l:1000};
     const length={mm:1,cm:10,m:1000};
-    const area={'cm²':1,'m²':10000};
-    if(Object.hasOwn(mass,unit))return {quantity:a*mass[unit],key:'mass',denom:1,suffix:'g'};
-    if(Object.hasOwn(volume,unit))return {quantity:a*volume[unit],key:'volume',denom:1,suffix:'ml'};
-    if(Object.hasOwn(length,unit))return {quantity:a*length[unit],key:'length',denom:1,suffix:'mm'};
-    if(Object.hasOwn(area,unit))return {quantity:a*area[unit],key:'area',denom:1,suffix:'cm²'};
-    return {quantity:a,key:`count:${unit}`,denom:1,suffix:unit||'個'};
+    const area={'cm2':1,'cm²':1,'m2':10000,'m²':10000};
+    if(Object.hasOwn(mass,u))return {quantity:a*mass[u],key:'mass',denom:1,suffix:'g'};
+    if(Object.hasOwn(volume,u))return {quantity:a*volume[u],key:'volume',denom:1,suffix:'ml'};
+    if(Object.hasOwn(length,u))return {quantity:a*length[u],key:'length',denom:1,suffix:'mm'};
+    if(Object.hasOwn(area,u))return {quantity:a*area[u],key:'area',denom:1,suffix:'cm²'};
+    return {quantity:a,key:`count:${normalize(normalizedUnit)}`,denom:1,suffix:normalizedUnit||'個'};
   }
   function unitPrice(p){const b=unitBasis(p.amount,p.unit),price=actualPrice(p);return b&&price!=null?`${yenUnit(price/b.quantity)}円/${b.suffix}`:'単価未登録';}
   function variantKey(p){const b=unitBasis(p.amount,p.unit);return [normalize(p.name),normalize(p.info),b?.key||p.unit,b?.quantity||p.amount].join('|');}
   function categoryName(p){return state.labels.find(x=>x.id===p.labelId)?.name||'未分類';}
   function showAuth(step='authStart'){
     $('appShell').classList.add('hidden');$('authShell').classList.remove('hidden');
-    ['authStart','authLogin','authRegister','authConfirm'].forEach(id=>$(id).classList.toggle('hidden',id!==step));
+    ['authStart','authLogin','authRegister','authConfirm','authReset','authNewPassword'].forEach(id=>$(id).classList.toggle('hidden',id!==step));
     $('authMessage').classList.add('hidden');if(step==='authStart')pendingRegistration=null;
   }
   function showApp(){
     $('authShell').classList.add('hidden');$('appShell').classList.remove('hidden');
-    try{sessionStorage.setItem(ACCESS_KEY,'guest');}catch{}
-    renderAll();showPage(activePage);
+    renderAll();showPage(activePage);updateScopeStatus();
   }
   function showPage(page){
     activePage=['home','products','compare','memo'].includes(page)?page:'home';
@@ -227,12 +383,14 @@
     for(const row of rows){
       const basis=unitBasis(row.amount,row.unit),groupKey=basis?.key||`unknown:${row.unit}`;
       const price=actualPrice(row);
-      const rate=basis && price!=null?price/basis.quantity:Infinity;
+      if(!basis||price===null)continue;
+      const rate=price/basis.quantity;
       const current=bases.get(groupKey);
       if(!current || rate<current.rate || (rate===current.rate && price<(current.price??Infinity)))
         bases.set(groupKey,{row,rate,price,basis});
     }
     const front=[...bases.values()].sort((a,b)=>a.rate-b.rate||a.row.store.localeCompare(b.row.store,'ja'));
+    if(!front.length&&rows.length)front.push({row:ordered[0],rate:Infinity,price:null,basis:null,noPrice:true});
     const shown=new Set(front.map(v=>v.row.id));
     const others=ordered.filter(row=>!shown.has(row.id));
     const variants=new Set(rows.map(variantKey)).size;
@@ -241,7 +399,7 @@
       const price=actualPrice(row),meta=row.info?`<small class="product-kind-info">${html(row.info)}</small>`:'';
       const special=row.special?`<small class="sale-note">特売情報：${html(row.special)}</small>`:'';
       const basis=unitBasis(row.amount,row.unit);
-      const bestText=best?`<span class="kind-best-tag">${hasMixedUnits?`最安（円/${html(basis?.suffix||row.unit)}）`:'最安単価'}</span>`:'';
+      const bestText=best&&price!==null?`<span class="kind-best-tag">${hasMixedUnits?`最安（円/${html(basis?.suffix||row.unit)}）`:'最安単価'}</span>`:'';
       return `<article class="product-kind-line${best?' is-kind-best':''}" data-product-row-id="${html(row.id)}">
         <div class="product-kind-description">
           <div class="product-kind-store">${storeIconMarkup(row.store)}<b>${html(row.store)}</b><strong class="product-kind-capacity">${html(yen(row.amount))}${html(row.unit)}</strong>${bestText}</div>
@@ -249,7 +407,7 @@
           <span class="chip">${html(categoryName(row))}</span>
         </div>
         <div class="product-kind-price"><strong>${price===null?'未登録':yen(price)+'円'}</strong><small>税込</small></div>
-        <div class="row-actions product-kind-actions"><button type="button" data-memo="${html(row.id)}">買い物メモに追加</button><button type="button" data-edit="${html(row.id)}">編集</button></div>
+        <div class="row-actions product-kind-actions"><button type="button" data-memo="${html(row.id)}">買い物メモに追加</button><button type="button" data-edit="${html(row.id)}">編集</button><button type="button" data-history="${html(row.id)}">履歴</button></div>
       </article>`;
     };
     return `<section class="product-kind-group" aria-label="種類：${html(kind)}">
@@ -405,6 +563,7 @@
       comparablePairs?'同じ種類の単位を換算して最安を判定しています。':'単位の種類が異なるため比較できません。重さ同士・容量同士などで比較してください。';
   }
   function renderSettings(){
+    $('importTrialData').classList.toggle('hidden',!getOldTrial());
     $('defaultKind').value=state.defaultMode==='bulk'?'bulk':'single';
     $('defaultPriceType').value=state.defaultPriceType==='ex'?'ex':'inc';
     $('standardTax').value=state.standardTax;$('reducedTax').value=state.reducedTax;
@@ -469,7 +628,7 @@
     $('productCalculated').textContent=price==null?'通常価格を入力してください。':`税込価格 ${yen(price)}円${basis?' ・ 単価 '+yenUnit(price/basis.quantity)+'円/'+basis.suffix:''}`;
   }
   function productInput(name,info,store,amount,unit,price,special,taxMode,tax,labelId,id=''){
-    return {id:id||newid(),name:name.trim(),info:info.trim(),store:store.trim(),amount:Number(amount),unit:str(unit).trim().slice(0,12),price:Number(price),special:special.trim(),taxMode,tax:Number(tax),labelId,updatedAt:timestamp()};
+    return {id:id||newid(),name:name.trim(),info:info.trim(),store:store.trim(),amount:Number(amount),unit:str(unit).trim().slice(0,12),price:Number(price),special:special.trim(),taxMode,tax:Number(tax),labelId,updatedAt:timestamp(),history:[],legacyHistory:[]};
   }
   function validateProduct(p){return p.name&&p.store&&p.amount>0&&Number.isFinite(p.amount)&&Number.isFinite(p.price)&&p.price>=0&&p.unit&&Number.isFinite(p.tax)&&p.tax>=0;}
   function insertOrUpdate(products){
@@ -486,8 +645,13 @@
       const group=state.products.find(x=>x.id!==p.id&&variantKey(x)===variantKey(p));
       if(!previous&&!p.labelId&&group)p.labelId=group.labelId;
       const match=state.products.find(x=>x.id!==p.id&&normalize(x.store)===normalize(p.store)&&variantKey(x)===variantKey(p));
-      if(match){const idx=state.products.indexOf(match);state.products[idx]={...p,id:match.id};state.products=state.products.filter(x=>x.id!==p.id||x.id===match.id);continue;}
-      const idx=state.products.findIndex(x=>x.id===p.id);if(idx>=0)state.products[idx]=p;else state.products.push(p);
+      if(match){const idx=state.products.indexOf(match);const changed=Number(match.price)!==Number(p.price);
+        state.products[idx]={...p,id:match.id,legacyHistory:match.legacyHistory||[],history:[...(match.history||[]),...(changed?[{at:timestamp(),before:match.price,after:p.price,store:p.store}]:[])]};
+        state.products=state.products.filter(x=>x.id!==p.id||x.id===match.id);continue;}
+      const idx=state.products.findIndex(x=>x.id===p.id);
+      if(idx>=0){const old=state.products[idx];const changed=Number(old.price)!==Number(p.price);
+        state.products[idx]={...p,legacyHistory:old.legacyHistory||[],history:[...(old.history||[]),...(changed?[{at:timestamp(),before:old.price,after:p.price,store:p.store}]:[])]};
+      }else state.products.push(p);
     }
     return true;
   }
@@ -530,22 +694,53 @@
   }
   const day=dateJST;
   function exportBackup(){
-    downloadJson(`PriceLog-v100-test-backup-${day()}.json`,{format:BACKUP_FORMAT,version:2,exportedAt:timestamp(),data:state});
-    toast('試験データをエクスポートしました。');
+    downloadJson(`PriceLog-v100-backup-${day()}.json`,{format:BACKUP_FORMAT,version:3,exportedAt:timestamp(),data:state});
+    toast('バックアップを書き出しました。');
+  }
+  function convertV093(source){
+    if(!Array.isArray(source?.products))throw Error('旧データ形式が不正です。');
+    const result=emptyState();result.labels=cloneLabels(source.labels||[]);
+    for(const p of source.products){
+      if(!p?.name)continue;
+      const rows=Array.isArray(p.stores)&&p.stores.length?p.stores:[{id:'none',store:'',price:'',amount:p.amount,unit:p.unit}];
+      for(const r of rows){
+        const isType=p.kind==='type';
+        const val=r?.salePrice;
+        const special=val!==''&&val!=null&&Number.isFinite(Number(val))?`旧データの安売価格：${val}円`:'';
+        const amount=isType?(r.amount||p.amount):(p.amount||r.amount);
+        const unit=isType?(r.unit||p.unit):(p.unit||r.unit);
+        const id=`v093-${p.id||newid()}-${r.id||newid()}`;
+        const migrated=normalizedProduct({id,name:p.name,info:r.productInfo||'',store:r.store||'',
+          amount:amount||1,unit:unit||'個',price:r.price??'',special,taxMode:r.priceType==='ex'?'ex':'inc',
+          tax:r.tax??p.defaultTax??8,labelId:p.labelId||'',updatedAt:r.updatedAt||p.updatedAt||timestamp(),
+          legacyHistory:(p.history||[]).filter(h=>!h.store||!r.store||normalize(h.store)===normalize(r.store))});
+        if(migrated)result.products.push(migrated);
+      }
+    }
+    const settings=source.settings||{};
+    result.reducedTax=Number(settings.reducedTax??8);result.standardTax=Number(settings.standardTax??10);
+    result.defaultPriceType=settings.defaultPriceType==='ex'?'ex':'inc';
+    return result;
   }
   async function readTrialFile(input,expectedFormat){
     const file=input.files?.[0];if(!file)return null;
     try{
-      if(file.size>5*1024*1024)throw Error('ファイルが大きすぎます。');
+      if(file.size>25*1024*1024)throw Error('ファイルが大きすぎます。');
       const data=JSON.parse(await file.text());
-      if(data?.format!==expectedFormat||!data?.data||!Array.isArray(data.data.products)||!Array.isArray(data.data.labels))throw Error('Ver.1.00試験版用のファイルではありません。');
+      const accepted=expectedFormat===BACKUP_FORMAT?[BACKUP_FORMAT,OLD_BACKUP_FORMAT,'PriceLog.legacy.v093']:[SHARE_FORMAT,OLD_SHARE_FORMAT];
+      if(expectedFormat===BACKUP_FORMAT&&data?.app==='PriceLog'&&Array.isArray(data.data?.products)){data.format='PriceLog.legacy.v093';}
+      if(!accepted.includes(data?.format)||!data?.data||!Array.isArray(data.data.products))throw Error('PriceLog用のバックアップではありません。');
       return data;
     }catch(e){toast(e.message||'ファイルを読み込めませんでした。');return null;}
     finally{input.value='';}
   }
   function importBackup(data){
-    askConfirm('バックアップの読み込み','現在のVer.1.00試験データを選択したファイルの内容で置き換えます。Ver.0.93には影響しません。よろしいですか？','読み込む',()=>{
-      state=migrate(data.data);save();renderAll();toast('試験データをインポートしました。');
+    let imported;
+    try{imported=data.format==='PriceLog.legacy.v093'?convertV093(data.data):migrate(data.data);}catch(e){toast('データの形式を確認してください。');return;}
+    const n=imported.products.length;
+    askConfirm('バックアップの読み込み',`表示中の保存先のデータを、バックアップの商品${n}件で置き換えます。現在のデータは自動的に上書き保存されるため、先にエクスポートを推奨します。Ver.0.93のデータは変更しません。よろしいですか？`,'読み込む',()=>{
+      downloadJson(`PriceLog-v100-before-import-${day()}.json`,{format:BACKUP_FORMAT,version:3,exportedAt:timestamp(),data:state});
+      setCurrentData(imported);toast(`${n}件をインポートしました。`);
     });
   }
   function renderShareList(){
@@ -557,12 +752,12 @@
   function shareExport(){
     if(!shareSelected.size)return toast('共有する商品を選択してください。');
     const products=state.products.filter(p=>shareSelected.has(p.id)),ids=new Set(products.map(p=>p.labelId));
-    downloadJson(`PriceLog-v100-test-share-${day()}.json`,{format:SHARE_FORMAT,version:2,exportedAt:timestamp(),data:{products,labels:state.labels.filter(l=>ids.has(l.id))}});
+    downloadJson(`PriceLog-v100-share-${day()}.json`,{format:SHARE_FORMAT,version:3,exportedAt:timestamp(),data:{products,labels:state.labels.filter(l=>ids.has(l.id))}});
     $('shareDialog').close();toast(`${products.length}件の商品を書き出しました。`);
   }
   function mergeSharedFile(data){
     const incoming=cloneProducts(data.data.products),labels=cloneLabels(data.data.labels);
-    askConfirm('共有データの追加','Ver.1.00試験版の共有ファイルから商品を追加します。同じIDの商品は現在のデータを残します。よろしいですか？','追加する',()=>{
+    askConfirm('共有データの追加','Ver.1.00Ver.1.00の共有ファイルから商品を追加します。同じIDの商品は現在のデータを残します。よろしいですか？','追加する',()=>{
       const labelMap=new Map();let addedLabels=0,added=0;
       for(const label of labels){
         const existing=state.labels.find(x=>normalize(x.name)===normalize(label.name));
@@ -576,7 +771,7 @@
       save();renderAll();toast(`商品${added}件、ラベル${addedLabels}件を追加しました。`);
     });
   }
-  // Free entry + suggestions on focus. Suggestions are only from Ver.1.00 trial data.
+  // Free entry + suggestions on focus, isolated to this current data scope.
   function getSuggestions(input,showAll=false){
     const kind=input.dataset.suggest;const val=normalize(input.value);
     let list=[];
@@ -657,10 +852,34 @@
     }
   });
   document.addEventListener('scroll',e=>{if(suggestInput && !e.target?.closest?.('#suggestMenu'))closeSuggestions();},true);
-  // Auth is a mock only; never transmit or persist entered credentials.
+  // Supabase Auth: credentials are sent only to the configured authentication service.
+  function accountError(message){const e=$('accountError');e.textContent=message;e.classList.remove('hidden');}
+  async function renderAccount(){
+    const active=currentMode==='cloud'&&!!currentUser;
+    $('cloudControls').classList.toggle('hidden',!active);$('guestControls').classList.toggle('hidden',active);
+    $('accountStatus').textContent=active?`ログイン：${currentUser.email||''} ／ 保存先：${scope.type==='group'?'家族共有':'自分だけ'}`:'現在は端末内保存で利用しています。';
+    $('cloudSyncDetail').textContent=$('syncStatus').textContent;
+    $('accountError').classList.add('hidden');
+    $('preferLocalConflict').classList.toggle('hidden',!cloudConflict);
+    if(!active)return;
+    try{
+      const groups=await cloud.groups();
+      $('cloudScopes').innerHTML=`<button type="button" class="outline full ${scope.type==='personal'?'selected-scope':''}" data-scope="personal">自分だけ（個人クラウド）</button>`+
+        groups.map(g=>`<div class="scope-option"><button type="button" class="outline full ${scope.type==='group'&&scope.id===g.id?'selected-scope':''}" data-scope="${html(g.id)}">${html(g.name)}（家族共有）</button><div class="scope-code">招待コード：<b>${html(g.invite_code)}</b></div></div>`).join('');
+    }catch(e){accountError('グループ情報を取得できません。'+e.message);}
+  }
+  function openHistory(id){
+    const p=state.products.find(x=>x.id===id);if(!p)return;
+    const list=[...(p.history||[]).map(x=>({at:x.at,before:x.before,after:x.after,store:x.store})),
+      ...(p.legacyHistory||[]).map(x=>({at:x.updatedAt,before:x.beforePrice,after:x.afterPrice,store:x.store}))]
+      .sort((a,b)=>str(b.at).localeCompare(str(a.at)));
+    $('historyHeading').textContent=`価格変更履歴：${p.name}`;
+    $('historyContent').innerHTML=list.length?list.map(x=>`<div class="history-row"><small>${html(str(x.at).slice(0,10))} ・ ${html(x.store||p.store)}</small><b>${x.before==null?'未設定':html(x.before)+'円'} → ${x.after==null?'未設定':html(x.after)+'円'}</b></div>`).join(''):'<p class="hint">変更履歴はありません。</p>';
+    $('historyDialog').showModal();
+  }
   $('chooseLogin').addEventListener('click',()=>showAuth('authLogin'));
   $('chooseRegister').addEventListener('click',()=>showAuth('authRegister'));
-  $('chooseGuest').addEventListener('click',showApp);
+  $('chooseGuest').addEventListener('click',enterGuest);
   document.querySelectorAll('.auth-back').forEach(x=>x.addEventListener('click',()=>showAuth()));
   $('backRegister').addEventListener('click',()=>showAuth('authRegister'));
   document.querySelectorAll('.reveal').forEach(btn=>btn.addEventListener('click',()=>{
@@ -668,17 +887,41 @@
     btn.setAttribute('aria-pressed',str(visible));btn.setAttribute('aria-label',visible?'パスワードを非表示':'パスワードを表示');
   }));
   const authNotice=msg=>{$('authMessage').textContent=msg;$('authMessage').classList.remove('hidden');};
-  $('loginForm').addEventListener('submit',e=>{e.preventDefault();authNotice('画面テスト専用です。ログインやクラウド保存は行いません。「ログインなしで使用」から確認してください。');});
+  $('loginForm').addEventListener('submit',async e=>{
+    e.preventDefault();const f=e.currentTarget,email=f.elements.email.value.trim().toLowerCase(),password=f.elements.password.value;
+    if(!email.endsWith('@gmail.com'))return authNotice('Gmailアドレスを入力してください。');
+    try{await cloud.init();await cloud.login(email,password);f.elements.password.value='';await enterCloud();}
+    catch(error){authNotice('ログインまたはクラウド接続に失敗しました。'+(error?.message||''));}
+  });
   $('registerForm').addEventListener('submit',e=>{
     e.preventDefault();const form=e.currentTarget,email=form.elements.email.value.trim().toLowerCase(),password=form.elements.password.value;
     if(!/^[^\s@]+@gmail\.com$/.test(email))return authNotice('Gmailアドレスを入力してください。');
     if(password.length<8)return authNotice('パスワードは8文字以上で入力してください。');
     pendingRegistration={email,password};showAuth('authConfirm');
   });
-  $('confirmForm').addEventListener('submit',e=>{
+  $('confirmForm').addEventListener('submit',async e=>{
     e.preventDefault();const form=e.currentTarget,email=form.elements.email.value.trim().toLowerCase(),password=form.elements.password.value;
     if(!pendingRegistration||email!==pendingRegistration.email||password!==pendingRegistration.password)return authNotice('確認用のGmailアドレスまたはパスワードが一致しません。');
-    pendingRegistration=null;form.reset();$('registerForm').reset();authNotice('確認入力は一致しました。試験画面のため実際のアカウントは作成されません。');
+    try{
+      if(!cloud)throw Error('認証サービスを読み込めません。');
+      await cloud.init();const result=await cloud.register(email,password);
+      pendingRegistration=null;form.reset();$('registerForm').reset();
+      if(result.hasSession){await enterCloud();}
+      else{showAuth('authLogin');authNotice('確認メールを送信しました。Gmailに届いたリンクで認証し、その後ログインしてください。');}
+    }catch(error){authNotice('登録できませんでした。'+(error?.message||''));}
+  });
+  $('passwordForgot').addEventListener('click',()=>showAuth('authReset'));
+  $('loginGoogle').addEventListener('click',async()=>{try{await cloud.init();await cloud.googleLogin();}catch(e){authNotice('Googleログインを開始できません。'+e.message);}});
+  $('resetForm').addEventListener('submit',async e=>{
+    e.preventDefault();const email=e.currentTarget.elements.email.value.trim().toLowerCase();
+    try{await cloud.init();await cloud.resetPassword(email);authNotice('再設定用のメールを送信しました。Gmailをご確認ください。');}
+    catch(error){authNotice('メールを送信できませんでした。'+(error?.message||''));}
+  });
+  $('newPasswordForm').addEventListener('submit',async e=>{
+    e.preventDefault();const password=e.currentTarget.elements.password.value;
+    if(password.length<8)return authNotice('パスワードは8文字以上で入力してください。');
+    try{await cloud.updatePassword(password);e.currentTarget.reset();showAuth('authLogin');authNotice('パスワードを変更しました。ログインしてください。');}
+    catch(error){authNotice('パスワードを変更できませんでした。'+(error?.message||''));}
   });
   $('openSettings').addEventListener('click',()=>{renderSettings();$('settingsDialog').showModal();});
   $('saveSettings').addEventListener('click',saveSettings);
@@ -698,15 +941,16 @@
   };
   $('bulkRows').addEventListener('input',updateBulk);$('bulkRows').addEventListener('change',updateBulk);
   document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
-  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog','labelManagerDialog','shareDialog']){
+  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog','labelManagerDialog','shareDialog','accountDialog','historyDialog']){
     $(id).addEventListener('click',e=>{if(e.target===$(id))$(id).close();});
     $(id).addEventListener('close',closeSuggestions);
   }
   document.addEventListener('click',e=>{
-    const el=e.target.closest('[data-nav],[data-jump],[data-edit],[data-memo],[data-check],[data-remove-memo],[data-label-delete]');if(!el)return;
+    const el=e.target.closest('[data-nav],[data-jump],[data-edit],[data-history],[data-memo],[data-check],[data-remove-memo],[data-label-delete]');if(!el)return;
     if(el.dataset.nav){showPage(el.dataset.nav);return;}
     if(el.dataset.jump){showPage(el.dataset.jump);return;}
     if(el.dataset.edit){openAdd(el.dataset.edit);return;}
+    if(el.dataset.history){openHistory(el.dataset.history);return;}
     if(el.dataset.memo){addMemoProduct(el.dataset.memo);return;}
     if(el.dataset.removeMemo){state.memoItems=state.memoItems.filter(x=>x.id!==el.dataset.removeMemo);save();renderAll();return;}
     if(el.dataset.labelDelete){
@@ -733,6 +977,12 @@
   $('newLabel').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addLabel').click();}});
   $('exportBackup').addEventListener('click',exportBackup);
   $('importBackup').addEventListener('click',()=>$('backupFileInput').click());
+  $('importTrialData').addEventListener('click',()=>{
+    const src=getOldTrial();if(!src)return toast('試験版のデータが見つかりません。');
+    if(!confirm('現在表示中のデータをバックアップに書き出してから、以前の試験版のデータに入れ替えますか？'))return;
+    downloadJson(`PriceLog-v100-before-trial-transfer-${day()}.json`,{format:BACKUP_FORMAT,version:3,data:state});
+    setCurrentData(src);toast('試験版のデータを引き継ぎました。');
+  });
   $('backupFileInput').addEventListener('change',async()=>{const f=await readTrialFile($('backupFileInput'),BACKUP_FORMAT);if(f)importBackup(f);});
   $('shareProducts').addEventListener('click',()=>{shareSelected.clear();$('shareSearch').value='';renderShareList();$('shareDialog').showModal();});
   $('shareSearch').addEventListener('input',renderShareList);
@@ -744,10 +994,68 @@
   $('mergeSharedData').addEventListener('click',()=>$('sharedFileInput').click());
   $('sharedFileInput').addEventListener('change',async()=>{const f=await readTrialFile($('sharedFileInput'),SHARE_FORMAT);if(f)mergeSharedFile(f);});
   $('deleteAll').addEventListener('click',()=>askDelete('表示中の商品情報を全て削除します。この操作は元に戻せません。削除してもよろしいですか？',()=>{
-    state.products=[];state.memoItems=[];state.memoStores=[];save();renderAll();toast('試験用の商品情報を全て削除しました。');
+    state.products=[];state.memoItems=[];state.memoStores=[];save();renderAll();toast('商品情報を全て削除しました。');
   }));
   $('confirmDelete').addEventListener('click',()=>{const f=confirmAction;confirmAction=null;$('confirmDeleteDialog').close();if(f)f();});
-  $('testAuthScreen').addEventListener('click',()=>{$('settingsDialog').close();showAuth();});
+  $('accountManage').addEventListener('click',async()=>{$('settingsDialog').close();$('accountDialog').showModal();await renderAccount();});
+  $('goCloud').addEventListener('click',()=>{$('accountDialog').close();showAuth();});
+  $('switchGuest').addEventListener('click',()=>{
+    if(cloudDirty&&!confirm('クラウドへ未同期の変更があります。端末には残しますが、クラウドにはまだ保存されません。端末内保存に切り替えますか？'))return;
+    $('accountDialog').close();enterGuest();
+  });
+  $('signOut').addEventListener('click',async()=>{
+    if(cloudDirty&&!confirm('クラウドに未同期のデータがあります。現在の端末には残しますが、ログアウトしますか？'))return;
+    try{await cloud.logout();currentUser=null;clearTimeout(cloudTimer);scopeEpoch++;
+      if(cloudPoll){clearInterval(cloudPoll);cloudPoll=null;}currentMode='';localStorage.removeItem(MODE_KEY);
+      localStorage.removeItem(LAST_USER_KEY);$('accountDialog').close();showAuth();}catch(e){accountError(e.message);}
+  });
+  $('createCloudGroup').addEventListener('click',async()=>{
+    const name=$('groupName').value.trim();if(!name)return accountError('グループ名を入力してください。');
+    try{await cloud.createGroup(name);$('groupName').value='';await renderAccount();}
+    catch(e){accountError('共有グループを作成できません。'+e.message);}
+  });
+  $('joinCloudGroup').addEventListener('click',async()=>{
+    const code=$('groupCode').value.trim();if(!code)return accountError('招待コードを入力してください。');
+    try{await cloud.joinGroup(code);$('groupCode').value='';await renderAccount();}
+    catch(e){accountError('共有グループに参加できません。'+e.message);}
+  });
+  $('cloudScopes').addEventListener('click',async e=>{
+    const button=e.target.closest('[data-scope]');if(!button)return;
+    if(cloudDirty&&!confirm('未同期の変更があります。この保存先にデータは残しますが、切り替えますか？'))return;
+    const next=button.dataset.scope==='personal'?{type:'personal'}:{type:'group',id:button.dataset.scope};
+    try{await openCloudScope(next);await renderAccount();}
+    catch(err){accountError('保存先を切り替えられません。'+err.message);}
+  });
+  $('syncNow').addEventListener('click',async()=>{
+    cloudAlert='';if(cloudConflict)return accountError('競合しています。最新版を読み込むか、バックアップを取ってから端末の内容で更新してください。');
+    await flushCloud();await checkCloudUpdates();await renderAccount();
+  });
+  $('loadCloudLatest').addEventListener('click',async()=>{
+    if(cloudDirty&&!confirm('端末の未同期データをバックアップに書き出し、クラウドの最新版に切り替えます。よろしいですか？'))return;
+    try{
+      const doc=await cloud.fetchDoc(scope);if(!doc)return accountError('クラウドデータがありません。');
+      if(cloudDirty)downloadJson(`PriceLog-v100-unsynced-${day()}.json`,{format:BACKUP_FORMAT,version:3,data:state});
+      cloudDoc={id:doc.id,revision:doc.revision,updated_at:doc.updated_at};
+      state=withDeviceCompare(doc.data,{data:state});cloudDirty=false;cloudConflict=false;cloudAlert='';cacheCloud();renderAll();await renderAccount();
+    }catch(e){accountError(e.message);}
+  });
+  $('preferLocalConflict').addEventListener('click',async()=>{
+    if(!cloudConflict)return;
+    if(!confirm('他の端末の変更が失われる可能性があります。現在のクラウドをバックアップしてから、こちらのデータを優先しますか？'))return;
+    try{
+      const doc=await cloud.fetchDoc(scope);
+      if(doc)downloadJson(`PriceLog-v100-remote-before-overwrite-${day()}.json`,{format:BACKUP_FORMAT,version:3,data:doc.data});
+      if(!confirm('クラウドのバックアップを保存できましたか？ この端末の内容をクラウドに上書きします。'))return;
+      cloudDoc=doc?{id:doc.id,revision:doc.revision,updated_at:doc.updated_at}:null;
+      cloudConflict=false;cloudAlert='';cloudDirty=true;cacheCloud();await flushCloud();await renderAccount();
+    }catch(e){accountError(e.message);}
+  });
+  $('importGuestData').addEventListener('click',()=>{
+    const guest=loadGuest();if(!guest.products.length)return accountError('端末内の商品データがありません。');
+    if(state.products.length||state.memoItems.length)return accountError('クラウド側にデータがあります。安全のため空の保存先にしかコピーできません。');
+    if(!confirm(`ローカル保存の商品${guest.products.length}件を、現在のクラウド保存先へコピーしますか？`))return;
+    setCurrentData(guest);renderAccount();toast('ローカルデータを引き継ぎました。同期状態をご確認ください。');
+  });
   $('addCompareRow').addEventListener('click',()=>{
     if(!Array.isArray(state.compareRows))state.compareRows=defaultCompare();
     const added={id:newid(),name:'',amount:'',unit:'',price:''};
@@ -762,6 +1070,23 @@
   const updateCompare=e=>{const field=e.target.dataset.cField;if(!field)return;const row=state.compareRows.find(x=>x.id===e.target.closest('[data-compare-id]')?.dataset.compareId);
     if(row){row[field]=e.target.value;save();refreshCompare();}};
   $('compareRows').addEventListener('input',updateCompare);$('compareRows').addEventListener('change',updateCompare);
-  // v100 only. Never read existing v0.93 product or cloud data.
-  try{if(sessionStorage.getItem(ACCESS_KEY)==='guest')showApp();else showAuth();}catch{showAuth();}
+  window.addEventListener('online',async()=>{
+    if(currentMode!=='cloud'||!cloudAlert)return;
+    try{await cloud.init();const u=await cloud.refreshUser();if(u){currentUser=u;await openCloudScope(scope);}}catch(e){showSaveError(e);}
+  });
+  if('serviceWorker' in navigator && location.protocol==='https:'){
+    window.addEventListener('load',()=>navigator.serviceWorker.register('./sw-v100.js',{scope:'./'}).catch(error=>console.warn('PriceLog v100 offline cache unavailable:',error)));
+  }
+  // V100 boots from its own storage only. Never open or mutate v0.93 documents.
+  (async()=>{
+    if(currentMode==='guest'){enterGuest();return;}
+    try{
+      const user=await cloud.init();
+      if(user&&currentMode==='cloud'){
+        await enterCloud();
+        if(location.hash.includes('type=recovery')||location.search.includes('type=recovery'))showAuth('authNewPassword');
+      }else if(user&&(location.hash.includes('type=recovery')||location.search.includes('type=recovery'))){showAuth('authNewPassword');}
+      else showAuth();
+    }catch(error){if(!enterCloudOffline()){showAuth();authNotice('クラウドを利用できません。ログインなしで使用する場合は、端末内に保存されます。'+(error?.message||''));}}
+  })();
 })();
