@@ -98,13 +98,15 @@
         <section id="pageMemo" class="page hidden">
           <div class="page-heading"><div><small>SHOPPING MEMO</small><h1>買い物メモ</h1><p>商品一覧から追加した商品を確認できます。</p></div></div>
           <section class="panel memo-panel">
-            <div class="memo-store-head"><h2>店舗別のメモ</h2><div class="memo-store-create"><input id="newMemoStore" data-suggest="store" maxlength="60" autocomplete="off" placeholder="店舗名を入力"><button id="addMemoStore" class="outline small" type="button">＋店舗</button></div></div>
-            <div id="memoStoreTabs" class="memo-store-tabs" role="tablist" aria-label="買い物メモの店舗"></div>
-            <div id="memoStoreBody" class="hidden"><div class="memo-active-head"><h3 id="memoStoreTitle"></h3><div><button id="renameMemoStore" class="outline small" type="button">名前変更</button><button id="deleteMemoStore" class="danger-outline small" type="button">店舗を削除</button></div></div>
-            <div class="memo-total"><span id="memoCount">未購入 0件</span><strong id="memoTotal">0円</strong></div>
-            <form id="memoAddForm" class="memo-add-form"><input id="memoAddName" data-suggest="memo" maxlength="100" autocomplete="off" placeholder="買う商品を入力・選択" aria-label="買う商品"><input id="memoAddPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="価格（任意）" aria-label="価格"><button class="primary" type="submit">追加</button></form>
-            <div id="memoItems" class="item-stack"></div></div>
-            <div id="memoNoStore" class="empty-state">店舗を追加すると、店舗ごとに買い物メモを管理できます。</div>
+            <div class="panel-heading"><h2>買い物リスト</h2><span class="hint">店舗を切り替えずに確認できます。</span></div>
+            <div class="memo-total"><span id="memoCount">未購入 0件</span><div class="memo-total-amount"><strong id="memoTotal">0円</strong><small>税込・目安</small></div></div>
+            <form id="memoAddForm" class="memo-add-form">
+              <input id="memoAddName" data-suggest="memo" maxlength="100" autocomplete="off" placeholder="買う商品・種類" aria-label="買う商品・種類">
+              <input id="memoAddStore" data-suggest="store" maxlength="60" autocomplete="off" placeholder="店舗（任意）" aria-label="店舗">
+              <input id="memoAddPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="価格（任意）" aria-label="税込価格">
+              <button class="primary" type="submit">追加</button>
+            </form>
+            <div id="memoItems" class="memo-list"></div>
           </section>
         </section>
       </main>

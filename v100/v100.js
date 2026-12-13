@@ -78,9 +78,10 @@
     }).filter(Boolean);
   }
   function normalizeMemoItems(data,products){
-    if(Array.isArray(data.memoItems))return data.memoItems.slice(0,5000).filter(x=>x&&x.id&&x.store).map(x=>({
+    if(Array.isArray(data.memoItems))return data.memoItems.slice(0,5000).filter(x=>x&&x.id&&(x.name||x.productId)).map(x=>({
       id:str(x.id),productId:products.some(p=>p.id===x.productId)?str(x.productId):'',name:str(x.name||products.find(p=>p.id===x.productId)?.name||'').slice(0,100),
-      store:str(x.store).slice(0,60),price:x.price===''?'':Math.max(0,Number(x.price)||0),checked:!!x.checked
+      store:str(x.store).slice(0,60),price:x.price===''?'':Math.max(0,Number(x.price)||0),checked:!!x.checked,
+      info:str(x.info||'').slice(0,80),amount:x.amount===''?'':(Number(x.amount)>0?Number(x.amount):''),unit:str(x.unit||'').slice(0,12)
     }));
     return (Array.isArray(data.memoIds)?data.memoIds:[]).map(id=>{
       const p=products.find(x=>x.id===id);return p?{id:newid(),productId:p.id,name:p.name,store:p.store,price:gross(p.price,p.taxMode,p.tax),checked:(data.checkedIds||[]).includes(id)}:null;
@@ -100,7 +101,7 @@
       compareRows:data?.compareLayoutVersion===1 && data?.compareDate===dateJST() && Array.isArray(data.compareRows)?data.compareRows.map(r=>({id:str(r.id||newid()),name:str(r.name??r.info??'').slice(0,80),amount:r.amount??'',unit:str(r.unit||'g').slice(0,12),price:r.price??''})):defaultCompare(),trialSchema:2};
   }
   function load(){try{const value=sessionStorage.getItem(SESSION_KEY);return value?migrate(JSON.parse(value)):seed();}catch{return seed();}}
-  let state=load();let activePage='home';let activeMemoStore='';let activeRegisterMode='single';let bulkRows=[];
+  let state=load();let activePage='home';let activeRegisterMode='single';let bulkRows=[];
   let pendingRegistration=null,confirmAction=null,shareSelected=new Set(),suggestInput=null,toastTimer=null;
   const save=()=>{try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(state));}catch{toast('試験データの一時保存に失敗しました。');}};
   function toast(message){const e=$('toast');e.textContent=message;e.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.add('hidden'),2400);}
@@ -237,73 +238,73 @@
       row.append(input,up,down,del);host.appendChild(row);
     });
   }
-  function renderMemo(){
-    // Keep each shop separate, including manual-only shops.
-    const stores=[...new Set([...state.memoStores,...state.memoItems.map(x=>x.store)].filter(Boolean))];
-    state.memoStores=stores;
-    if(!stores.includes(activeMemoStore))activeMemoStore=stores[0]||'';
-    $('memoStoreTabs').innerHTML=stores.map(x=>`<button type="button" class="memo-store-tab${activeMemoStore===x?' active':''}" data-memo-store="${html(x)}" role="tab" aria-selected="${activeMemoStore===x}">${html(x)} <small>${state.memoItems.filter(m=>m.store===x&&!m.checked).length}</small></button>`).join('');
-    $('memoStoreBody').classList.toggle('hidden',!activeMemoStore);$('memoNoStore').classList.toggle('hidden',!!activeMemoStore);
-    if(!activeMemoStore)return;
-    $('memoStoreTitle').textContent=activeMemoStore;
-    const entries=state.memoItems.filter(m=>m.store===activeMemoStore);
-    const pending=entries.filter(x=>!x.checked);
-    const rowPrice=m=>{
-      const p=state.products.find(x=>x.id===m.productId);
-      return m.price===''?(p?actualPrice(p):null):Number(m.price);
+  // The memo is one list across all shops. Rows retain their original store and checked state.
+  // Product-linked rows show the current item, store and tax-included price from the product list.
+  function memoDetails(m){
+    const p=state.products.find(x=>x.id===m.productId);
+    return {
+      kind:p?.name||m.name||'未設定',
+      title:p?(p.info||p.name):m.name,
+      store:p?.store||m.store||'',
+      info:p?.info||m.info||'',
+      amount:p?.amount??m.amount??'',
+      unit:p?.unit||m.unit||'',
+      price:p?actualPrice(p):(m.price===''?null:Number(m.price)),
+      unitText:p?unitPrice(p):''
     };
-    $('memoCount').textContent=`未購入 ${pending.length}件 / 全${entries.length}件`;
-    $('memoTotal').textContent=`${yen(pending.reduce((sum,m)=>sum+(rowPrice(m)??0),0))}円（税込・目安）`;
-    $('memoItems').innerHTML=entries.length?entries.map(m=>`<div class="memo-row${m.checked?' done':''}"><label><input type="checkbox" data-check="${html(m.id)}" ${m.checked?'checked':''}><span><b class="memo-name">${html(m.name)}</b><small class="memo-meta">${m.productId?'商品から追加':'手入力'}</small></span></label><span class="memo-price">${rowPrice(m)==null?'価格未入力':yen(rowPrice(m))+'円'}</span><button class="memo-remove" type="button" data-remove-memo="${html(m.id)}">外す</button></div>`).join(''):'<div class="empty-state">この店舗のメモは空です。商品を追加してください。</div>';
   }
-  function addMemoStore(){
-    const field=$('newMemoStore'),name=field.value.trim();
-    if(!name){field.focus();return;}
-    if(name.length>60){toast('店舗名は60文字以内で入力してください。');return;}
-    const found=state.memoStores.find(x=>normalize(x)===normalize(name));
-    if(found){activeMemoStore=found;toast('登録済みの店舗を表示しました。');}
-    else{state.memoStores.push(name);activeMemoStore=name;save();toast('店舗を追加しました。');}
-    field.value='';renderMemo();
+  function renderMemo(){
+    const entries=state.memoItems.map(m=>({m,d:memoDetails(m)}));
+    const pending=entries.filter(({m})=>!m.checked);
+    $('memoCount').textContent=`未購入 ${pending.length}件 / 全${entries.length}件`;
+    $('memoTotal').textContent=`${yen(pending.reduce((sum,{d})=>sum+(d.price??0),0))}円`;
+    const groups=new Map();
+    for(const entry of entries){
+      const key=normalize(entry.d.kind);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(entry);
+    }
+    const sortedGroups=[...groups.values()].sort((a,b)=>a[0].d.kind.localeCompare(b[0].d.kind,'ja'));
+    $('memoItems').innerHTML=sortedGroups.map(group=>`<section class="memo-kind-group" aria-label="種類：${html(group[0].d.kind)}">
+      <div class="product-kind-head"><h2>${html(group[0].d.kind)}</h2><span>${group.length}件</span></div>
+      <div class="memo-kind-rows">${group.map(({m,d})=>`<div class="memo-row${m.checked?' done':''}" data-memo-row-id="${html(m.id)}">
+        <label class="memo-check"><input type="checkbox" data-check="${html(m.id)}" ${m.checked?'checked':''} aria-label="${html(d.title)}を購入済みにする">
+          <span class="memo-description"><b class="memo-name">${html(d.title)}</b>
+            <small class="memo-store-capacity"><b>${html(d.store||'店舗未設定')}</b>${d.amount!==''?`<span>${html(yen(d.amount))}${html(d.unit)}</span>`:''}</small>
+            ${d.unitText?`<small class="memo-unit-note">${html(d.unitText)}</small>`:''}
+          </span>
+        </label>
+        <div class="memo-price"><strong>${d.price===null?'価格未入力':yen(d.price)+'円'}</strong>${d.price!==null?'<small>税込</small>':''}</div>
+        <button class="memo-remove" type="button" data-remove-memo="${html(m.id)}">外す</button>
+      </div>`).join('')}</div></section>`).join('')||'<div class="empty-state">買い物メモは空です。商品一覧から追加するか、上の入力欄から登録してください。</div>';
   }
   function addMemoProduct(id){
     const p=state.products.find(x=>x.id===id);if(!p)return;
-    if(!state.memoStores.includes(p.store))state.memoStores.push(p.store);
-    activeMemoStore=p.store;
-    if(state.memoItems.some(x=>x.productId===p.id&&x.store===p.store)){
-      toast('この店舗のメモに登録済みです。');showPage('memo');renderMemo();return;
+    if(state.memoItems.some(x=>x.productId===p.id)){
+      toast('この商品は買い物メモに登録済みです。');showPage('memo');return;
     }
-    state.memoItems.push({id:newid(),productId:p.id,store:p.store,name:[p.name,p.info,str(p.amount)+p.unit].filter(Boolean).join(' / '),price:actualPrice(p)??'',checked:false});
-    save();renderAll();toast(`「${p.store}」のメモに追加しました。`);
+    state.memoItems.push({id:newid(),productId:p.id,name:p.name,info:p.info,amount:p.amount,unit:p.unit,store:p.store,price:actualPrice(p)??'',checked:false});
+    save();renderAll();toast(`「${p.name}」を買い物メモに追加しました。`);
   }
   function addMemoManual(e){
-    e.preventDefault();if(!activeMemoStore)return;
-    const name=$('memoAddName').value.trim(),price=$('memoAddPrice').value;
-    if(!name){toast('商品名を入力してください。');return;}
+    e.preventDefault();
+    const name=$('memoAddName').value.trim(),store=$('memoAddStore').value.trim(),price=$('memoAddPrice').value;
+    if(!name){toast('商品名を入力してください。');$('memoAddName').focus();return;}
     if(price!==''&&(!Number.isFinite(Number(price))||Number(price)<0)){toast('価格を正しく入力してください。');return;}
     const refId=$('memoAddName').dataset.productId||'';
-    const p=state.products.find(x=>x.id===refId&&x.store===activeMemoStore);
-    state.memoItems.push({id:newid(),productId:p?.id||'',name,store:activeMemoStore,price:price===''?'':Number(price),checked:false});
-    $('memoAddName').value='';$('memoAddName').dataset.productId='';$('memoAddPrice').value='';
+    const p=state.products.find(x=>x.id===refId);
+    const originalName=p?[p.name,p.info,`${p.amount}${p.unit}`,p.store].filter(Boolean).join(' / '):'';
+    // If the store or price was changed after choosing a product, keep an independent manual entry.
+    const linked=!!p && normalize(name)===normalize(originalName) && normalize(store)===normalize(p.store)
+      && (price===''||Math.abs(Number(price)-(actualPrice(p)??0))<0.011);
+    if(linked&&state.memoItems.some(x=>x.productId===p.id)){
+      toast('この商品は買い物メモに登録済みです。');return;
+    }
+    state.memoItems.push({id:newid(),productId:linked?p.id:'',name:linked?p.name:name,
+      info:linked?p.info:'',amount:linked?p.amount:'',unit:linked?p.unit:'',
+      store,price:linked?actualPrice(p)??'':price===''?'':Number(price),checked:false});
+    $('memoAddName').value='';$('memoAddName').dataset.productId='';$('memoAddStore').value='';$('memoAddPrice').value='';
     save();renderAll();$('memoAddName').focus();
-  }
-  function renameMemoStore(){
-    if(!activeMemoStore)return;
-    const previous=activeMemoStore;
-    const next=window.prompt('店舗の新しい名前を入力してください。',previous);
-    if(next===null)return;
-    const name=next.trim();if(!name||name.length>60){toast('店舗名を正しく入力してください。');return;}
-    if(state.memoStores.some(x=>x!==previous&&normalize(x)===normalize(name))){toast('同じ名前の店舗が登録されています。');return;}
-    state.memoStores=state.memoStores.map(x=>x===previous?name:x);
-    state.memoItems.forEach(m=>{if(m.store===previous)m.store=name;});
-    activeMemoStore=name;save();renderAll();
-    toast('買い物メモの店舗名を変更しました。商品価格の店舗名は変更されません。');
-  }
-  function deleteMemoStore(){
-    if(!activeMemoStore)return;const store=activeMemoStore;
-    const count=state.memoItems.filter(x=>x.store===store).length;
-    askConfirm('店舗メモの削除',`「${store}」の買い物メモ（${count}件）を削除します。登録商品の価格は削除されません。よろしいですか？`,'削除する',()=>{
-      state.memoStores=state.memoStores.filter(x=>x!==store);state.memoItems=state.memoItems.filter(x=>x.store!==store);activeMemoStore='';save();renderAll();toast('店舗の買い物メモを削除しました。');
-    });
   }
   function calcLine(r){
     const basis=unitBasis(r.amount,r.unit);
@@ -485,7 +486,7 @@
   }
   function importBackup(data){
     askConfirm('バックアップの読み込み','現在のVer.1.00試験データを選択したファイルの内容で置き換えます。Ver.0.93には影響しません。よろしいですか？','読み込む',()=>{
-      state=migrate(data.data);activeMemoStore='';save();renderAll();toast('試験データをインポートしました。');
+      state=migrate(data.data);save();renderAll();toast('試験データをインポートしました。');
     });
   }
   function renderShareList(){
@@ -531,8 +532,8 @@
       list=state.products.filter(p=>!category||normalize(p.name)===normalize(category)).map(p=>p.info).filter(Boolean);
     }
     if(kind==='memo'){
-      list=state.products.filter(p=>p.store===activeMemoStore).map(p=>({value:[p.name,p.info,`${p.amount}${p.unit}`].filter(Boolean).join(' / '),productId:p.id}));
-      list.push(...state.memoItems.filter(m=>m.store===activeMemoStore).map(x=>({value:x.name})));
+      list=state.products.map(p=>({value:[p.name,p.info,`${p.amount}${p.unit}`,p.store].filter(Boolean).join(' / '),productId:p.id}));
+      list.push(...state.memoItems.map(x=>({value:x.name})));
     }
     const values=[];const used=new Set();
     for(const item of list){
@@ -563,7 +564,7 @@
         if(target.id==='memoAddName'){
           target.dataset.productId=item.productId||'';
           const p=state.products.find(x=>x.id===item.productId);
-          if(p&&activeMemoStore===p.store)$('memoAddPrice').value=actualPrice(p)??'';
+          if(p){$('memoAddStore').value=p.store;$('memoAddPrice').value=actualPrice(p)??'';}
         }
         closeSuggestions();target.focus();
       });menu.appendChild(b);
@@ -649,12 +650,11 @@
     $(id).addEventListener('close',closeSuggestions);
   }
   document.addEventListener('click',e=>{
-    const el=e.target.closest('[data-nav],[data-jump],[data-edit],[data-memo],[data-check],[data-remove-memo],[data-label-delete],[data-memo-store]');if(!el)return;
+    const el=e.target.closest('[data-nav],[data-jump],[data-edit],[data-memo],[data-check],[data-remove-memo],[data-label-delete]');if(!el)return;
     if(el.dataset.nav){showPage(el.dataset.nav);return;}
     if(el.dataset.jump){showPage(el.dataset.jump);return;}
     if(el.dataset.edit){openAdd(el.dataset.edit);return;}
     if(el.dataset.memo){addMemoProduct(el.dataset.memo);return;}
-    if(el.dataset.memoStore){activeMemoStore=el.dataset.memoStore;renderMemo();return;}
     if(el.dataset.removeMemo){state.memoItems=state.memoItems.filter(x=>x.id!==el.dataset.removeMemo);save();renderAll();return;}
     if(el.dataset.labelDelete){
       const id=el.dataset.labelDelete,name=state.labels.find(x=>x.id===id)?.name||'';
@@ -669,10 +669,7 @@
   });
   $('searchProducts').addEventListener('input',renderProducts);
   $('filterLabel').addEventListener('change',renderProducts);$('sortProducts').addEventListener('change',renderProducts);
-  $('newMemoStore').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addMemoStore();}});
-  $('addMemoStore').addEventListener('click',addMemoStore);
   $('memoAddForm').addEventListener('submit',addMemoManual);
-  $('renameMemoStore').addEventListener('click',renameMemoStore);$('deleteMemoStore').addEventListener('click',deleteMemoStore);
   $('manageLabels').addEventListener('click',()=>$('labelManagerDialog').showModal());
   $('addLabel').addEventListener('click',()=>{
     const f=$('newLabel'),name=f.value.trim();if(!name)return f.focus();

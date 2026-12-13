@@ -194,3 +194,32 @@ textarea::placeholder{color:#adb8af}
 .product-kind-actions button{background:white;border:1px solid #d5dfd7;border-radius:8px;padding:7px 10px;color:#3d6c4b;font-weight:600;font-size:12px}
 .product-kind-actions button:active{background:#edf6ee}
 @media(max-width:370px){.product-kind-head{padding:9px 10px}.product-kind-rows{padding:0 9px}.product-kind-line{grid-template-columns:minmax(0,1fr) 90px;column-gap:5px}.product-kind-price strong{font-size:15px}.product-kind-actions{gap:5px}}
+
+/* Ver.1.00 trial: a unified shopping memo, showing shop and current listed price per item. */
+.memo-panel .panel-heading{margin-bottom:14px}
+.memo-add-form{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(120px,1fr) minmax(110px,.75fr) auto;gap:8px;align-items:center;padding-bottom:16px}
+.memo-list{display:grid;gap:14px;min-width:0}
+.memo-kind-group{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff;min-width:0}
+.memo-kind-group .product-kind-head{margin:0;border-radius:0}
+.memo-kind-rows{padding:0 12px}
+.memo-row{gap:11px;min-width:0;padding:13px 0}
+.memo-row:last-child{border-bottom:0}
+.memo-row .memo-check{display:flex;min-width:0;flex:1;gap:10px;align-items:center;font-weight:normal}
+.memo-check input{flex:none}
+.memo-description{display:grid;gap:5px;min-width:0}
+.memo-description .memo-name{font-size:14px;overflow-wrap:anywhere}
+.memo-store-capacity{display:flex;flex-wrap:wrap;gap:6px 11px;align-items:center;color:var(--sub);font-size:12px}
+.memo-store-capacity b{color:var(--text);font-weight:700}
+.memo-unit-note{color:var(--sub);font-size:11px}
+.memo-row .memo-price{display:grid;gap:3px;text-align:right;flex:none;min-width:74px}
+.memo-row .memo-price strong{color:var(--green-dark);font-size:15px}
+.memo-row .memo-price small{color:var(--sub);font-size:10px}
+.memo-row .memo-remove{flex:none;border:1px solid #e6d2d2;background:white;border-radius:9px;padding:8px 9px;font-size:12px;color:var(--red)}
+@media(max-width:780px){.memo-add-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.memo-add-form #memoAddName{grid-column:1/-1}.memo-add-form button{grid-column:1/-1}}
+@media(max-width:510px){.memo-kind-rows{padding:0 10px}.memo-row{gap:7px}.memo-check{gap:8px!important}.memo-row .memo-price{min-width:67px}.memo-row .memo-remove{padding:7px 5px}.memo-panel .panel-heading{flex-wrap:wrap}}
+@media(max-width:350px){.memo-row{flex-wrap:wrap}.memo-row .memo-check{flex-basis:100%}.memo-row .memo-price{margin-left:29px}.memo-row .memo-remove{margin-left:auto}}
+
+.memo-total{gap:8px;flex-wrap:wrap}
+.memo-total-amount{margin-left:auto;display:grid;gap:3px;justify-items:end;max-width:100%}
+.memo-total-amount strong{white-space:nowrap;font-size:clamp(17px,4.5vw,23px)}
+.memo-total-amount small{color:var(--sub);font-size:11px}
