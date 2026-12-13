@@ -337,3 +337,7 @@ button.outline:hover,.choice-button:hover{background:#e9f3ec;border-color:#5b996
 .history-row{display:grid;gap:5px;padding:9px 11px;border:1px solid #bfccbf;border-radius:9px;background:white;}
 .history-row small{color:#586a59}
 @media(max-width:560px){.sync-status{max-width:142px;font-size:10px;line-height:1.25}.header-actions{gap:7px}}
+
+/* よみがなは一括登録でも幅を確保し、確認しやすくする。 */
+.bulk-registration-row .bulk-reading{grid-column:span 2}
+@media(max-width:650px){.bulk-registration-row .bulk-reading{grid-column:1/-1}}

@@ -55,6 +55,29 @@
   }
 
   const normalize = s => str(s).normalize('NFKC').trim().replace(/\s+/g,'').toLowerCase();
+  const toHiragana=value=>str(value).replace(/[\u30A1-\u30F6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60));
+  const normalizedReading=value=>toHiragana(str(value).trim().normalize('NFKC')).toLowerCase();
+  function knownReading(name){
+    const key=normalize(name);
+    return state.products.find(p=>normalize(p.name)===key && str(p.reading).trim())?.reading||'';
+  }
+  function readingCandidate(name){
+    const raw=str(name).trim();if(!raw)return '';
+    const known=knownReading(raw);if(known)return known;
+    // 漢字の読みを推測しない。IME変換前のひらがなか手入力を利用する。
+    if(/[\u3400-\u4DBF\u4E00-\u9FFF]/.test(raw))return '';
+    return normalizedReading(raw);
+  }
+  const readingSortKey=p=>normalizedReading(p?.reading||p?.name||'');
+  const groupReadingSortKey=rows=>readingSortKey(rows.find(p=>str(p.reading).trim())||rows[0]);
+  const compareJapanese=(a,b)=>a.localeCompare(b,'ja',{sensitivity:'base',numeric:true});
+  let readingManuallyEdited=false,readingComposing=false,readingCompositionCandidate='';
+  function applyAutoReading(nameInput,readingInput,manual=false){
+    if(manual)return;
+    const candidate=readingCandidate(nameInput.value);
+    if(candidate)readingInput.value=candidate;
+  }
+
   const defaultCompare = () => [{id:newid(),name:'',amount:'',unit:'',price:''},{id:newid(),name:'',amount:'',unit:'',price:''}];
   function seed(){return {
     trialSchema:2,
@@ -73,7 +96,7 @@
   function normalizedProduct(p){
     if(!p||typeof p!=='object'||!str(p.name).trim())return null;
     const special=str(p.special ?? (p.salePrice!==''&&p.salePrice!=null?`特売：${p.salePrice}円（旧データ）`:''));
-    return {id:str(p.id||newid()).slice(0,100),name:str(p.name).trim().slice(0,80),info:str(p.info).trim().slice(0,80),
+    return {id:str(p.id||newid()).slice(0,100),name:str(p.name).trim().slice(0,80),reading:str(p.reading||'').trim().slice(0,80),info:str(p.info).trim().slice(0,80),
       store:str(p.store).trim().slice(0,60),amount:Number(p.amount)>0?Number(p.amount):1,
       unit:str(p.unit||'個').slice(0,12),price:p.price===''||p.price==null?'':Math.max(0,Number(p.price)||0),
       special:special.slice(0,240),taxMode:p.taxMode==='ex'?'ex':'inc',tax:Number(p.tax)>=0?Number(p.tax):8,
@@ -434,12 +457,12 @@
   }
   function renderProducts(){
     const q=normalize($('searchProducts').value),label=$('filterLabel').value;
-    const filtered=state.products.filter(p=>(label==='all'||(label==='unclassified'?!p.labelId:p.labelId===label))&&[p.name,p.info,p.store,str(p.amount)+p.unit].some(x=>normalize(x).includes(q)));
+    const filtered=state.products.filter(p=>(label==='all'||(label==='unclassified'?!p.labelId:p.labelId===label))&&[p.name,p.reading,p.info,p.store,str(p.amount)+p.unit].some(x=>normalize(x).includes(q)));
     const groups=kindsFromProducts(filtered),sort=$('sortProducts').value;
     groups.sort((a,b)=>{
       if(sort==='recent')return Math.max(...b.map(x=>Date.parse(x.updatedAt)||0))-Math.max(...a.map(x=>Date.parse(x.updatedAt)||0));
       if(sort==='price')return Math.min(...a.map(x=>actualPrice(x)??Infinity))-Math.min(...b.map(x=>actualPrice(x)??Infinity));
-      return a[0].name.localeCompare(b[0].name,'ja');
+      return compareJapanese(groupReadingSortKey(a),groupReadingSortKey(b)) || compareJapanese(a[0].name,b[0].name);
     });
     $('productCount').textContent=`${groups.length}種類・${filtered.length}件`;
     $('productItems').innerHTML=groups.length?groups.map(g=>kindGroupCard(g,sort)).join(''):'<div class="empty-state">該当する商品がありません。</div>';
@@ -587,7 +610,7 @@
     state.defaultMode=$('defaultKind').value==='bulk'?'bulk':'single';state.defaultPriceType=$('defaultPriceType').value==='ex'?'ex':'inc';
     save();$('settingsDialog').close();toast('設定を保存しました。');
   }
-  function emptyBulkRow(){return {id:newid(),name:'',info:'',amount:'',unit:'',price:'',special:'',labelId:''};}
+  function emptyBulkRow(){return {id:newid(),name:'',reading:'',info:'',amount:'',unit:'',price:'',special:'',labelId:'',readingManuallyEdited:false};}
   function switchRegisterMode(mode){
     activeRegisterMode=$('editId').value?'single':(mode==='bulk'?'bulk':'single');
     $('singleFields').classList.toggle('hidden',activeRegisterMode!=='single');$('bulkFields').classList.toggle('hidden',activeRegisterMode!=='bulk');
@@ -607,7 +630,7 @@
     $('editItemSummary').textContent=editing?`${p.name}${p.info?' ／ '+p.info:''} ／ ${p.amount}${p.unit} ／ ${p.store}`:'';
     $('editItemSummary').classList.toggle('hidden',!editing);
     $('registerTabs').classList.toggle('hidden',editing);
-    $('itemName').value=p?.name||'';$('itemInfo').value=p?.info||'';$('itemStore').value=p?.store||'';
+    $('itemName').value=p?.name||'';$('itemReading').value=p?.reading||knownReading(p?.name||'');readingManuallyEdited=!!p?.reading;readingComposing=false;readingCompositionCandidate='';$('itemInfo').value=p?.info||'';$('itemStore').value=p?.store||'';
     $('itemAmount').value=p?.amount??'';$('itemUnit').value=p?.unit??'';$('itemPrice').value=p?.price??'';$('itemSpecial').value=p?.special||'';
     $('itemTaxMode').value=p?.taxMode||state.defaultPriceType;fillTax($('itemTax'),p?.tax??state.reducedTax);
     updateLabelOptions();$('itemLabel').value=p?.labelId||'';
@@ -622,6 +645,7 @@
     $('bulkRows').innerHTML=bulkRows.map((r,i)=>`<div class="bulk-registration-row" data-bulk-id="${html(r.id)}">
       <div class="bulk-row-head"><b>商品 ${i+1}</b><button type="button" class="danger-outline small" data-remove-bulk="${html(r.id)}" ${bulkRows.length<=1?'disabled':''}>削除</button></div>
       <label class="bulk-type">種類<input data-b-field="name" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油" value="${html(r.name)}"></label>
+      <label class="bulk-reading">よみがな<input data-b-field="reading" autocomplete="off" maxlength="80" placeholder="例：さらだあぶら" value="${html(r.reading)}"></label>
       <label class="bulk-info">メーカー・商品名（任意）<input data-b-field="info" data-suggest="info" autocomplete="off" maxlength="80" placeholder="任意" value="${html(r.info)}"></label>
       <label class="bulk-amount">内容量<input data-b-field="amount" type="number" step="any" min="0.001" inputmode="decimal" placeholder="例：900" value="${html(r.amount)}"></label>
       <label class="bulk-unit">単位${unitField({value:r.unit,field:'b'})}</label>
@@ -634,8 +658,8 @@
     const price=gross($('itemPrice').value,$('itemTaxMode').value,$('itemTax').value),basis=unitBasis($('itemAmount').value,$('itemUnit').value);
     $('productCalculated').textContent=price==null?'通常価格を入力してください。':`税込価格 ${yen(price)}円${basis?' ・ 単価 '+yenUnit(price/basis.quantity)+'円/'+basis.suffix:''}`;
   }
-  function productInput(name,info,store,amount,unit,price,special,taxMode,tax,labelId,id=''){
-    return {id:id||newid(),name:name.trim(),info:info.trim(),store:store.trim(),amount:Number(amount),unit:str(unit).trim().slice(0,12),price:Number(price),special:special.trim(),taxMode,tax:Number(tax),labelId,updatedAt:timestamp(),history:[],legacyHistory:[]};
+  function productInput(name,reading,info,store,amount,unit,price,special,taxMode,tax,labelId,id=''){
+    return {id:id||newid(),name:name.trim(),reading:str(reading||readingCandidate(name)).trim().slice(0,80),info:info.trim(),store:store.trim(),amount:Number(amount),unit:str(unit).trim().slice(0,12),price:Number(price),special:special.trim(),taxMode,tax:Number(tax),labelId,updatedAt:timestamp(),history:[],legacyHistory:[]};
   }
   function validateProduct(p){return p.name&&p.store&&p.amount>0&&Number.isFinite(p.amount)&&Number.isFinite(p.price)&&p.price>=0&&p.unit&&Number.isFinite(p.tax)&&p.tax>=0;}
   function insertOrUpdate(products){
@@ -651,6 +675,7 @@
       const previous=state.products.find(x=>x.id===p.id);
       const group=state.products.find(x=>x.id!==p.id&&variantKey(x)===variantKey(p));
       if(!previous&&!p.labelId&&group)p.labelId=group.labelId;
+      if(!p.reading)p.reading=previous?.reading||group?.reading||knownReading(p.name)||'';
       const match=state.products.find(x=>x.id!==p.id&&normalize(x.store)===normalize(p.store)&&variantKey(x)===variantKey(p));
       if(match){const idx=state.products.indexOf(match);const changed=Number(match.price)!==Number(p.price);
         state.products[idx]={...p,id:match.id,legacyHistory:match.legacyHistory||[],history:[...(match.history||[]),...(changed?[{at:timestamp(),before:match.price,after:p.price,store:p.store}]:[])]};
@@ -666,13 +691,13 @@
     e.preventDefault();$('productError').classList.add('hidden');
     let next=[];
     if(activeRegisterMode==='single'){
-      next=[productInput($('itemName').value,$('itemInfo').value,$('itemStore').value,$('itemAmount').value,$('itemUnit').value,$('itemPrice').value,$('itemSpecial').value,$('itemTaxMode').value,$('itemTax').value,$('itemLabel').value,$('editId').value)];
+      next=[productInput($('itemName').value,$('itemReading').value,$('itemInfo').value,$('itemStore').value,$('itemAmount').value,$('itemUnit').value,$('itemPrice').value,$('itemSpecial').value,$('itemTaxMode').value,$('itemTax').value,$('itemLabel').value,$('editId').value)];
       if($('itemPrice').value==='')next[0].price=NaN;
     }else{
       const store=$('bulkStore').value.trim();
       const rows=bulkRows.filter(r=>r.name.trim()||r.info.trim()||r.amount!==''||r.price!==''||r.special.trim());
       if(!rows.length){showProductError('登録する商品を入力してください。');return;}
-      next=rows.map(r=>productInput(r.name,r.info,store,r.amount,r.unit,r.price,r.special,$('bulkTaxMode').value,$('bulkTax').value,r.labelId));
+      next=rows.map(r=>productInput(r.name,r.reading,r.info,store,r.amount,r.unit,r.price,r.special,$('bulkTaxMode').value,$('bulkTax').value,r.labelId));
       rows.forEach((r,i)=>{if(r.price==='')next[i].price=NaN;});
     }
     if(!next.every(validateProduct))return showProductError('種類・店舗・内容量・通常価格を正しく入力してください。');
@@ -717,7 +742,7 @@
         const amount=isType?(r.amount||p.amount):(p.amount||r.amount);
         const unit=isType?(r.unit||p.unit):(p.unit||r.unit);
         const id=`v093-${p.id||newid()}-${r.id||newid()}`;
-        const migrated=normalizedProduct({id,name:p.name,info:r.productInfo||'',store:r.store||'',
+        const migrated=normalizedProduct({id,name:p.name,reading:p.reading||'',info:r.productInfo||'',store:r.store||'',
           amount:amount||1,unit:unit||'個',price:r.price??'',special,taxMode:r.priceType==='ex'?'ex':'inc',
           tax:r.tax??p.defaultTax??8,labelId:p.labelId||'',updatedAt:r.updatedAt||p.updatedAt||timestamp(),
           legacyHistory:(p.history||[]).filter(h=>!h.store||!r.store||normalize(h.store)===normalize(r.store))});
@@ -750,9 +775,31 @@
       setCurrentData(imported);toast(`${n}件をインポートしました。`);
     });
   }
+  async function restoreReadingsFromV093(){
+    const input=$('restoreReadingFileInput'),file=input.files?.[0];if(!file)return;
+    try{
+      if(file.size>25*1024*1024)throw Error('ファイルが大きすぎます。');
+      const fileData=JSON.parse(await file.text());
+      if(fileData?.app!=='PriceLog'||!Array.isArray(fileData?.data?.products))throw Error('Ver.0.93のPriceLogバックアップを選択してください。');
+      const readings=new Map();
+      for(const p of fileData.data.products){
+        const key=normalize(p?.name),reading=str(p?.reading).trim();
+        if(key&&reading&&!readings.has(key))readings.set(key,reading);
+      }
+      let count=0;
+      for(const p of state.products){
+        if(p.reading)continue;
+        const reading=readings.get(normalize(p.name));
+        if(reading){p.reading=reading;count++;}
+      }
+      if(count) {save();renderAll();}
+      toast(count?`${count}件のよみがなを復元しました。`:'復元対象のよみがなはありませんでした。');
+    }catch(e){toast(e.message||'よみがなを復元できませんでした。');}
+    finally{input.value='';}
+  }
   function renderShareList(){
     const q=normalize($('shareSearch').value);
-    const matches=state.products.filter(p=>[p.name,p.info,p.store].some(s=>normalize(s).includes(q)));
+    const matches=state.products.filter(p=>[p.name,p.reading,p.info,p.store].some(s=>normalize(s).includes(q)));
     $('shareProductItems').innerHTML=matches.map(p=>`<label class="share-item"><input type="checkbox" data-share-id="${html(p.id)}" ${shareSelected.has(p.id)?'checked':''}><span><b>${html(p.name)} ${html(p.amount)}${html(p.unit)}</b><small>${html(p.info)} ・ ${html(p.store)}</small></span></label>`).join('')||'<p class="hint">該当する商品がありません。</p>';
     $('shareCount').textContent=`${shareSelected.size}件選択`;
   }
@@ -938,6 +985,21 @@
   $('openSettings').addEventListener('click',()=>{renderSettings();$('settingsDialog').showModal();});
   $('saveSettings').addEventListener('click',saveSettings);
   $('openAdd').addEventListener('click',()=>openAdd());
+  // Ver.0.93にあった「よみがな」手入力とIME変換前の読み候補を復元する。
+  $('itemReading').addEventListener('input',()=>{readingManuallyEdited=true;});
+  $('itemName').addEventListener('compositionstart',()=>{readingComposing=true;readingCompositionCandidate='';readingManuallyEdited=false;});
+  $('itemName').addEventListener('input',e=>{
+    if(readingManuallyEdited&&!readingComposing)readingManuallyEdited=false;
+    const candidate=readingCandidate(e.currentTarget.value);
+    if(readingComposing||e.isComposing){if(candidate){readingCompositionCandidate=candidate;$('itemReading').value=candidate;}return;}
+    if(candidate)$('itemReading').value=candidate;
+  });
+  $('itemName').addEventListener('compositionend',e=>{
+    readingComposing=false;
+    const candidate=readingCandidate(e.currentTarget.value)||readingCompositionCandidate;
+    if(candidate&&!readingManuallyEdited)$('itemReading').value=candidate;
+    readingCompositionCandidate='';
+  });
   $('productForm').addEventListener('submit',submitProduct);
   $('removeItem').addEventListener('click',deleteProduct);
   for(const id of ['itemPrice','itemAmount','itemUnit','itemTaxMode','itemTax'])$(id).addEventListener('input',refreshCalc);
@@ -949,7 +1011,15 @@
   });
   const updateBulk=e=>{
     const field=e.target.dataset.bField;if(!field)return;
-    const row=bulkRows.find(x=>x.id===e.target.closest('[data-bulk-id]')?.dataset.bulkId);if(row)row[field]=e.target.value;
+    const host=e.target.closest('[data-bulk-id]');
+    const row=bulkRows.find(x=>x.id===host?.dataset.bulkId);if(!row)return;
+    row[field]=e.target.value;
+    if(field==='reading')row.readingManuallyEdited=true;
+    if(field==='name'){
+      row.readingManuallyEdited=false;
+      const candidate=readingCandidate(row.name);
+      if(candidate){row.reading=candidate;const input=host.querySelector('[data-b-field="reading"]');if(input)input.value=candidate;}
+    }
   };
   $('bulkRows').addEventListener('input',updateBulk);$('bulkRows').addEventListener('change',updateBulk);
   document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
@@ -989,6 +1059,8 @@
   $('newLabel').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addLabel').click();}});
   $('exportBackup').addEventListener('click',exportBackup);
   $('importBackup').addEventListener('click',()=>$('backupFileInput').click());
+  $('restoreReadings').addEventListener('click',()=>$('restoreReadingFileInput').click());
+  $('restoreReadingFileInput').addEventListener('change',restoreReadingsFromV093);
   $('importTrialData').addEventListener('click',()=>{
     const src=getOldTrial();if(!src)return toast('試験版のデータが見つかりません。');
     if(!confirm('現在表示中のデータをバックアップに書き出してから、以前の試験版のデータに入れ替えますか？'))return;

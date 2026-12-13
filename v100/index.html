@@ -9,9 +9,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://icgwnxppibsbiciuyvjg.supabase.co https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
   <title>PriceLog Ver.1.00</title>
-  <link rel="stylesheet" href="./v100.css?v=1.00.11">
+  <link rel="stylesheet" href="./v100.css?v=1.00.13">
   <script src="./cloud-v100.js?v=1.00.11" defer></script>
-  <script src="./v100.js?v=1.00.12" defer></script>
+  <script src="./v100.js?v=1.00.13" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
@@ -85,7 +85,7 @@
         </section>
         <section id="pageProducts" class="page hidden">
           <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>種類ごとにまとめ、店舗・内容量別の価格を確認できます。</p></div></div>
-          <div class="panel filters"><label class="sr-only" for="searchProducts">商品検索</label><input id="searchProducts" type="search" placeholder="商品名・店舗名で検索"><label class="sr-only" for="filterLabel">分類</label><select id="filterLabel"><option value="all">すべての分類</option></select><select id="sortProducts" aria-label="並べ替え"><option value="name">名前順</option><option value="recent">更新順</option><option value="price">価格が安い順</option></select></div>
+          <div class="panel filters"><label class="sr-only" for="searchProducts">商品検索</label><input id="searchProducts" type="search" placeholder="商品名・よみがな・店舗名で検索"><label class="sr-only" for="filterLabel">分類</label><select id="filterLabel"><option value="all">すべての分類</option></select><select id="sortProducts" aria-label="並べ替え"><option value="name">五十音順</option><option value="recent">更新順</option><option value="price">価格が安い順</option></select></div>
           <div class="list-meta"><strong id="productSummary">商品一覧</strong><span id="productCount">0件</span></div>
           <div id="productScrollArea" class="product-scroll-area" tabindex="0" aria-label="商品一覧のスクロール領域"><div id="productItems" class="item-stack"></div></div>
         </section>
@@ -128,8 +128,8 @@
         <section class="setting-section"><h3>商品登録</h3><label>初期状態<select id="defaultKind"><option value="single">個別登録</option><option value="bulk">一括登録</option></select></label></section>
         <section class="setting-section"><h3>商品ラベル</h3><button id="manageLabels" class="outline full" type="button">ラベル管理（追加・変更・並び替え）</button></section>
         <section class="setting-section"><h3>データ管理</h3>
-          <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button><button id="importTrialData" class="outline full hidden" type="button">以前の試験版データを引き継ぐ</button></div>
-          <input id="backupFileInput" class="hidden" type="file" accept=".json,application/json">
+          <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button><button id="restoreReadings" class="outline full" type="button">Ver.0.93のバックアップからよみがなだけ復元</button><button id="importTrialData" class="outline full hidden" type="button">以前の試験版データを引き継ぐ</button></div>
+          <input id="backupFileInput" class="hidden" type="file" accept=".json,application/json"><input id="restoreReadingFileInput" class="hidden" type="file" accept=".json,application/json">
           <div class="setting-subhead">別の端末とのデータ共有</div>
           <div class="setting-button-stack"><button id="shareProducts" class="outline full" type="button">共有する商品を選ぶ</button><button id="mergeSharedData" class="outline full" type="button">共有データを追加する</button></div>
           <input id="sharedFileInput" class="hidden" type="file" accept=".json,application/json">
@@ -193,6 +193,7 @@
     <div class="modal-body"><input id="editId" type="hidden"><div id="editItemSummary" class="edit-item-summary hidden" aria-live="polite"></div>
       <div id="singleFields" class="field-grid">
         <label class="full-row">種類<input id="itemName" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油"></label>
+        <label class="full-row">よみがな<input id="itemReading" autocomplete="off" maxlength="80" placeholder="例：さらだあぶら（並べ替え用）"></label>
         <label class="full-row">メーカー・商品名（任意）<input id="itemInfo" data-suggest="info" autocomplete="off" maxlength="80" placeholder="例：日清キャノーラ油"></label>
         <label>内容量<input id="itemAmount" type="number" min="0.001" step="any" inputmode="decimal" placeholder="例：900"></label>
         <label>単位<input id="itemUnit" data-suggest="unit" autocomplete="off" maxlength="12" placeholder="単位" aria-label="単位（自由入力・登録済み候補あり）"></label>
