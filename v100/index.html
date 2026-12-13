@@ -11,7 +11,7 @@
   <title>PriceLog Ver.1.00</title>
   <link rel="stylesheet" href="./v100.css?v=1.00.14">
   <script src="./cloud-v100.js?v=1.00.11" defer></script>
-  <script src="./v100.js?v=1.00.14" defer></script>
+  <script src="./v100.js?v=1.00.15" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
@@ -128,8 +128,8 @@
         <section class="setting-section"><h3>商品登録</h3><label>初期状態<select id="defaultKind"><option value="single">個別登録</option><option value="bulk">一括登録</option></select></label></section>
         <section class="setting-section"><h3>商品ラベル</h3><button id="manageLabels" class="outline full" type="button">ラベル管理（追加・変更・並び替え）</button></section>
         <section class="setting-section"><h3>データ管理</h3>
-          <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button><button id="restoreReadings" class="outline full" type="button">Ver.0.93のバックアップからよみがなだけ復元</button><button id="importTrialData" class="outline full hidden" type="button">以前の試験版データを引き継ぐ</button></div>
-          <input id="backupFileInput" class="hidden" type="file" accept=".json,application/json"><input id="restoreReadingFileInput" class="hidden" type="file" accept=".json,application/json">
+          <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button><button id="importTrialData" class="outline full hidden" type="button">以前の試験版データを引き継ぐ</button></div>
+          <input id="backupFileInput" class="hidden" type="file" accept=".json,application/json">
           <div class="setting-subhead">別の端末とのデータ共有</div>
           <div class="setting-button-stack"><button id="shareProducts" class="outline full" type="button">共有する商品を選ぶ</button><button id="mergeSharedData" class="outline full" type="button">共有データを追加する</button></div>
           <input id="sharedFileInput" class="hidden" type="file" accept=".json,application/json">

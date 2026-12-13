@@ -778,32 +778,9 @@
     let imported;
     try{imported=data.format==='PriceLog.legacy.v093'?convertV093(data.data):migrate(data.data);}catch(e){toast('データの形式を確認してください。');return;}
     const n=imported.products.length;
-    askConfirm('バックアップの読み込み',`表示中の保存先のデータを、バックアップの商品${n}件で置き換えます。現在のデータは自動的に上書き保存されるため、先にエクスポートを推奨します。Ver.0.93のデータは変更しません。よろしいですか？`,'読み込む',()=>{
-      downloadJson(`PriceLog-v100-before-import-${day()}.json`,{format:BACKUP_FORMAT,version:3,exportedAt:timestamp(),data:state});
+    askConfirm('バックアップの読み込み',`表示中の保存先を、バックアップの商品${n}件で置き換えます。現在のデータは上書きされます。残しておきたい場合は、先に「エクスポート」でバックアップしてください。インポート時に自動ダウンロードは行いません。Ver.0.93のデータは変更しません。よろしいですか？`,'読み込む',()=>{
       setCurrentData(imported);toast(`${n}件をインポートしました。`);
     });
-  }
-  async function restoreReadingsFromV093(){
-    const input=$('restoreReadingFileInput'),file=input.files?.[0];if(!file)return;
-    try{
-      if(file.size>25*1024*1024)throw Error('ファイルが大きすぎます。');
-      const fileData=JSON.parse(await file.text());
-      if(fileData?.app!=='PriceLog'||!Array.isArray(fileData?.data?.products))throw Error('Ver.0.93のPriceLogバックアップを選択してください。');
-      const readings=new Map();
-      for(const p of fileData.data.products){
-        const key=normalize(p?.name),reading=str(p?.reading).trim();
-        if(key&&reading&&!readings.has(key))readings.set(key,reading);
-      }
-      let count=0;
-      for(const p of state.products){
-        if(p.reading)continue;
-        const reading=readings.get(normalize(p.name));
-        if(reading){p.reading=reading;count++;}
-      }
-      if(count) {save();renderAll();}
-      toast(count?`${count}件のよみがなを復元しました。`:'復元対象のよみがなはありませんでした。');
-    }catch(e){toast(e.message||'よみがなを復元できませんでした。');}
-    finally{input.value='';}
   }
   function renderShareList(){
     const q=normalize($('shareSearch').value);
@@ -1067,8 +1044,6 @@
   $('newLabel').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addLabel').click();}});
   $('exportBackup').addEventListener('click',exportBackup);
   $('importBackup').addEventListener('click',()=>$('backupFileInput').click());
-  $('restoreReadings').addEventListener('click',()=>$('restoreReadingFileInput').click());
-  $('restoreReadingFileInput').addEventListener('change',restoreReadingsFromV093);
   $('importTrialData').addEventListener('click',()=>{
     const src=getOldTrial();if(!src)return toast('試験版のデータが見つかりません。');
     if(!confirm('現在表示中のデータをバックアップに書き出してから、以前の試験版のデータに入れ替えますか？'))return;
