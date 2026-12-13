@@ -36,7 +36,7 @@
     return [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ja')).map(([unit])=>unit);
   }
   function unitField({value='',field='',id=''}) {
-    return `<div class="unit-combo"><input ${id?`id="${html(id)}"`:''} ${field?`data-${field}-field="unit"`:''} data-suggest="unit" maxlength="12" autocomplete="off" placeholder="単位" aria-label="単位（自由入力）" value="${html(value)}"><button type="button" class="unit-choices" data-unit-choices aria-label="使用した単位から選択" aria-haspopup="listbox" aria-controls="suggestMenu">⌄</button></div>`;
+    return `<input ${id?`id="${html(id)}"`:''} ${field?`data-${field}-field="unit"`:''} data-suggest="unit" maxlength="12" autocomplete="off" placeholder="単位" aria-label="単位（自由入力・登録済み候補あり）" value="${html(value)}">`;
   }
 
   const normalize = s => str(s).normalize('NFKC').trim().replace(/\s+/g,'').toLowerCase();
@@ -144,6 +144,45 @@
     const map=new Map();for(const p of list){const key=variantKey(p);if(!map.has(key))map.set(key,[]);map.get(key).push(p);}
     return [...map.values()];
   }
+  // Store illustrations reused from the unchanged v0.93 design.
+  function getStoreIllustrationCategory(storeName) {
+    const name = String(storeName || '').normalize('NFKC').toLowerCase();
+    const has = (...words) => words.some(word => name.includes(word));
+  
+    if (has('amazon','アマゾン','楽天','ネット','オンライン','通販')) return 'online';
+    if (has('ドラッグ','薬局','くすり','クスリ','スギ','ウエルシア','welcia','マツキヨ','マツモトキヨシ','コスモス','サンドラッグ')) return 'drug';
+    if (has('ホームセンター','コーナン','カインズ','dcm','アヤハ','ナフコ','コメリ')) return 'home';
+    if (has('コンビニ','セブン','ローソン','ファミマ','ファミリーマート','ミニストップ','デイリー')) return 'convenience';
+    if (has('スーパー','マート','イオン','西友','平和堂','フレンドマート','バロー','ライフ','業務','マックスバリュ','ラムー','ラ・ムー','イズミヤ','アルプラザ','アル・プラザ')) return 'supermarket';
+    return 'shop';
+  }
+  
+  function storeIllustrationAccent(storeName) {
+    const palette = ['#6f9d63','#c7835a','#d2a343','#6f95a8','#8f806d','#9b7f91'];
+    let hash = 0;
+    for (const ch of String(storeName || '')) hash = ((hash * 31) + ch.codePointAt(0)) >>> 0;
+    return palette[hash % palette.length];
+  }
+  
+  function createStoreIllustration(storeName) {
+    const category = getStoreIllustrationCategory(storeName);
+    const icon = document.createElement('span');
+    icon.className = `store-illustration store-illustration-${category}`;
+    icon.setAttribute('aria-hidden', 'true');
+    icon.style.setProperty('--store-accent', storeIllustrationAccent(storeName));
+  
+    const svgs = {
+      supermarket: `<svg viewBox="0 0 48 48" focusable="false"><rect x="7" y="19" width="34" height="22" rx="5" fill="#fffaf0"/><path d="M6 18h36l-4-9H10z" fill="var(--store-accent)"/><path d="M10 9h28l1.7 4H8.3z" fill="#f3dfb6"/><path d="M12 18v5M20 18v5M28 18v5M36 18v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="13" y="27" width="9" height="14" rx="2" fill="#d9e9d1"/><rect x="26" y="27" width="10" height="7" rx="2" fill="#f1d7a7"/></svg>`,
+      drug: `<svg viewBox="0 0 48 48" focusable="false"><rect x="7" y="18" width="34" height="23" rx="5" fill="#fffaf0"/><path d="M6 18h36l-4-8H10z" fill="var(--store-accent)"/><circle cx="24" cy="29" r="8" fill="#eef5e8"/><path d="M24 24v10M19 29h10" stroke="#5d8f59" stroke-width="3.4" stroke-linecap="round"/><rect x="11" y="25" width="6" height="16" rx="2" fill="#f0ddbd"/></svg>`,
+      home: `<svg viewBox="0 0 48 48" focusable="false"><path d="M6 21L24 7l18 14v20H6z" fill="#fffaf0"/><path d="M5 21L24 6l19 15-4 4-15-12L9 25z" fill="var(--store-accent)"/><rect x="12" y="27" width="10" height="14" rx="2" fill="#d8e7d0"/><path d="M29 27l7 7M36 27l-7 7" stroke="#b17a56" stroke-width="3" stroke-linecap="round"/></svg>`,
+      convenience: `<svg viewBox="0 0 48 48" focusable="false"><rect x="7" y="18" width="34" height="23" rx="5" fill="#fffaf0"/><path d="M6 18h36l-3-8H9z" fill="#f1dfb9"/><path d="M10 10h7v8h-7zM17 10h7v8h-7zM24 10h7v8h-7zM31 10h7v8h-7z" fill="var(--store-accent)"/><rect x="12" y="26" width="9" height="15" rx="2" fill="#dbead3"/><rect x="26" y="26" width="10" height="7" rx="2" fill="#d8e7ef"/></svg>`,
+      online: `<svg viewBox="0 0 48 48" focusable="false"><rect x="9" y="12" width="30" height="25" rx="6" fill="#fffaf0" stroke="var(--store-accent)" stroke-width="3"/><path d="M15 20h18M15 26h13" stroke="#c6b18e" stroke-width="3" stroke-linecap="round"/><path d="M29 31l9 4-4 2 2 4-3 1-2-5-3 1z" fill="var(--store-accent)"/></svg>`,
+      shop: `<svg viewBox="0 0 48 48" focusable="false"><rect x="7" y="18" width="34" height="23" rx="5" fill="#fffaf0"/><path d="M6 18h36l-4-9H10z" fill="var(--store-accent)"/><path d="M10 18v5M20 18v5M28 18v5M38 18v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="12" y="27" width="10" height="14" rx="2" fill="#d9e9d1"/><rect x="27" y="27" width="9" height="8" rx="2" fill="#f0ddbd"/></svg>`
+    };
+    icon.innerHTML = svgs[category] || svgs.shop;
+    return icon;
+  }
+  function storeIconMarkup(name){return name?createStoreIllustration(name).outerHTML:'';}
   function renderHome(){
     $('statProducts').innerHTML=`${productGroups(state.products).length}<small> 件</small>`;
     $('statMemo').innerHTML=`${state.memoItems.filter(x=>!x.checked).length}<small> 件</small>`;
@@ -157,7 +196,7 @@
     return `<article class="item-card product-variant-card">
       <div class="item-main"><b>${html(p.name)} <span class="chip">${html(categoryName(p))}</span></b>
         <small>${info?html(p.info)+' ・ ':''}${html(spec)} ・ ${group.length}店舗</small><small>${html(unitPrice(best||p))}</small></div>
-      <div class="item-price"><strong>${price===null?'未登録':yen(price)+'円'}</strong><small>${html(best?.store||'')}</small></div>
+      <div class="item-price"><strong>${price===null?'未登録':yen(price)+'円'}</strong><small class="store-with-art">${storeIconMarkup(best?.store)}${html(best?.store||'')}</small></div>
       ${buttons?`<details class="store-details"><summary>店舗別の価格を見る（${group.length}件）</summary>
         ${group.slice().sort((a,b)=>(actualPrice(a)??Infinity)-(actualPrice(b)??Infinity)).map(row=>`<div class="store-price-row"><div><b>${html(row.store)}</b><small>${yen(actualPrice(row)||0)}円（税込）・${html(unitPrice(row))}</small>${row.special?`<small class="sale-note">特売情報：${html(row.special)}</small>`:''}</div><div class="row-actions"><button type="button" data-memo="${html(row.id)}">買い物メモに追加</button><button type="button" data-edit="${html(row.id)}">編集</button></div></div>`).join('')}</details>`:''}
     </article>`;
@@ -184,22 +223,40 @@
       if(aBasis?.key===bBasis?.key && aBasis?.quantity!==bBasis?.quantity)return (aBasis?.quantity||0)-(bBasis?.quantity||0);
       return a.info.localeCompare(b.info,'ja') || `${a.amount}${a.unit}`.localeCompare(`${b.amount}${b.unit}`,'ja');
     });
+    const bases=new Map();
+    for(const row of rows){
+      const basis=unitBasis(row.amount,row.unit),groupKey=basis?.key||`unknown:${row.unit}`;
+      const price=actualPrice(row);
+      const rate=basis && price!=null?price/basis.quantity:Infinity;
+      const current=bases.get(groupKey);
+      if(!current || rate<current.rate || (rate===current.rate && price<(current.price??Infinity)))
+        bases.set(groupKey,{row,rate,price,basis});
+    }
+    const front=[...bases.values()].sort((a,b)=>a.rate-b.rate||a.row.store.localeCompare(b.row.store,'ja'));
+    const shown=new Set(front.map(v=>v.row.id));
+    const others=ordered.filter(row=>!shown.has(row.id));
     const variants=new Set(rows.map(variantKey)).size;
+    const hasMixedUnits=bases.size>1;
+    const line=(row,best=false)=>{
+      const price=actualPrice(row),meta=row.info?`<small class="product-kind-info">${html(row.info)}</small>`:'';
+      const special=row.special?`<small class="sale-note">特売情報：${html(row.special)}</small>`:'';
+      const basis=unitBasis(row.amount,row.unit);
+      const bestText=best?`<span class="kind-best-tag">${hasMixedUnits?`最安（円/${html(basis?.suffix||row.unit)}）`:'最安単価'}</span>`:'';
+      return `<article class="product-kind-line${best?' is-kind-best':''}" data-product-row-id="${html(row.id)}">
+        <div class="product-kind-description">
+          <div class="product-kind-store">${storeIconMarkup(row.store)}<b>${html(row.store)}</b><strong class="product-kind-capacity">${html(yen(row.amount))}${html(row.unit)}</strong>${bestText}</div>
+          ${meta}<small class="product-kind-unit">${html(unitPrice(row))}</small>${special}
+          <span class="chip">${html(categoryName(row))}</span>
+        </div>
+        <div class="product-kind-price"><strong>${price===null?'未登録':yen(price)+'円'}</strong><small>税込</small></div>
+        <div class="row-actions product-kind-actions"><button type="button" data-memo="${html(row.id)}">買い物メモに追加</button><button type="button" data-edit="${html(row.id)}">編集</button></div>
+      </article>`;
+    };
     return `<section class="product-kind-group" aria-label="種類：${html(kind)}">
       <div class="product-kind-head"><h2>${html(kind)}</h2><span>${variants}規格・${rows.length}件</span></div>
-      <div class="product-kind-rows">${ordered.map(row=>{
-        const price=actualPrice(row);
-        const meta=row.info?`<small class="product-kind-info">${html(row.info)}</small>`:'';
-        const special=row.special?`<small class="sale-note">特売情報：${html(row.special)}</small>`:'';
-        return `<article class="product-kind-line" data-product-row-id="${html(row.id)}">
-          <div class="product-kind-description"><div class="product-kind-store"><b>${html(row.store)}</b><strong class="product-kind-capacity">${html(yen(row.amount))}${html(row.unit)}</strong></div>
-            ${meta}<small class="product-kind-unit">${html(unitPrice(row))}</small>${special}
-            <span class="chip">${html(categoryName(row))}</span>
-          </div>
-          <div class="product-kind-price"><strong>${price===null?'未登録':yen(price)+'円'}</strong><small>税込</small></div>
-          <div class="row-actions product-kind-actions"><button type="button" data-memo="${html(row.id)}">買い物メモに追加</button><button type="button" data-edit="${html(row.id)}">編集</button></div>
-        </article>`;
-      }).join('')}</div>
+      ${hasMixedUnits?'<p class="kind-unit-notice">単位が異なるため、比較できる単位ごとに最安を表示しています。</p>':''}
+      <div class="product-kind-rows">${front.map(x=>line(x.row,true)).join('')}</div>
+      ${others.length?`<details class="kind-other-details"><summary>その他${others.length}件</summary><div class="product-kind-rows kind-extra-rows">${others.map(x=>line(x,false)).join('')}</div></details>`:''}
     </section>`;
   }
   function updateLabelOptions(){
@@ -270,7 +327,7 @@
       <div class="memo-kind-rows">${group.map(({m,d})=>`<div class="memo-row${m.checked?' done':''}" data-memo-row-id="${html(m.id)}">
         <label class="memo-check"><input type="checkbox" data-check="${html(m.id)}" ${m.checked?'checked':''} aria-label="${html(d.title)}を購入済みにする">
           <span class="memo-description"><b class="memo-name">${html(d.title)}</b>
-            <small class="memo-store-capacity"><b>${html(d.store||'店舗未設定')}</b>${d.amount!==''?`<span>${html(yen(d.amount))}${html(d.unit)}</span>`:''}</small>
+            <small class="memo-store-capacity">${storeIconMarkup(d.store)}<b>${html(d.store||'店舗未設定')}</b>${d.amount!==''?`<span>${html(yen(d.amount))}${html(d.unit)}</span>`:''}</small>
             ${d.unitText?`<small class="memo-unit-note">${html(d.unitText)}</small>`:''}
           </span>
         </label>
@@ -315,9 +372,11 @@
     return {key:basis.key,normalized,display:`${yenUnit(normalized)}円/${basis.suffix}`,gross:price};
   }
   function renderCompare(){
+    if(!Array.isArray(state.compareRows))state.compareRows=[];
+    while(state.compareRows.length<2)state.compareRows.push({id:newid(),name:'',amount:'',unit:'g',price:''});
     $('compareRows').innerHTML=state.compareRows.map((r,i)=>{
       return `<div class="compare-row" data-compare-id="${html(r.id)}">
-        <div class="compare-row-head"><b>商品 ${i+1}</b><button type="button" class="compare-remove" data-remove-compare="${html(r.id)}" aria-label="商品 ${i+1} を比較から削除">×</button></div>
+        <div class="compare-row-head"><b>商品 ${i+1}</b>${state.compareRows.length>2?`<button type="button" class="compare-remove" data-remove-compare="${html(r.id)}" aria-label="商品 ${i+1} を比較から削除">×</button>`:''}</div>
         <label class="compare-name">商品名<input data-c-field="name" data-suggest="compareItem" maxlength="80" value="${html(r.name||'')}" autocomplete="off" placeholder="例：日清キャノーラ油"></label>
         <label class="compare-amount">容量<input data-c-field="amount" type="number" min="0.001" step="any" value="${html(r.amount)}" inputmode="decimal" placeholder="例：900"></label>
         <label class="compare-unit">単位${unitField({value:r.unit,field:'c'})}</label>
@@ -582,14 +641,8 @@
     if(!e.target.closest('#suggestMenu')&&!e.target.closest('[data-suggest]'))closeSuggestions();
   });
   document.addEventListener('click',e=>{
-    const dropdown=e.target.closest('[data-unit-choices]');
-    if(dropdown){
-      const input=dropdown.closest('.unit-combo')?.querySelector('[data-suggest="unit"]');
-      if(input){showSuggestions(input,true);}
-      return;
-    }
     const input=e.target.closest('[data-suggest]');
-    if(input){showSuggestions(input,input.dataset.suggest==='unit');return;}
+    if(input){showSuggestions(input,false);return;}
     if(!e.target.closest('#suggestMenu'))closeSuggestions();
   });
   document.addEventListener('input',e=>{
@@ -695,10 +748,17 @@
   }));
   $('confirmDelete').addEventListener('click',()=>{const f=confirmAction;confirmAction=null;$('confirmDeleteDialog').close();if(f)f();});
   $('testAuthScreen').addEventListener('click',()=>{$('settingsDialog').close();showAuth();});
-  $('addCompareRow').addEventListener('click',()=>{state.compareRows.push({id:newid(),name:'',amount:'',unit:'g',price:''});save();renderCompare();});
+  $('addCompareRow').addEventListener('click',()=>{
+    if(!Array.isArray(state.compareRows))state.compareRows=defaultCompare();
+    const added={id:newid(),name:'',amount:'',unit:'g',price:''};
+    state.compareRows.push(added);save();renderCompare();
+    const entry=[...$('compareRows').querySelectorAll('[data-compare-id]')].find(x=>x.dataset.compareId===added.id);
+    if(entry){entry.scrollIntoView({block:'nearest',behavior:'smooth'});entry.querySelector('[data-c-field="name"]')?.focus({preventScroll:true});}
+  });
   $('compareRows').addEventListener('click',e=>{const b=e.target.closest('[data-remove-compare]');if(!b)return;
+    if(state.compareRows.length<=2)return;
     state.compareRows=state.compareRows.filter(x=>x.id!==b.dataset.removeCompare);
-    if(!state.compareRows.length)state.compareRows=defaultCompare();save();renderCompare();});
+    save();renderCompare();});
   const updateCompare=e=>{const field=e.target.dataset.cField;if(!field)return;const row=state.compareRows.find(x=>x.id===e.target.closest('[data-compare-id]')?.dataset.compareId);
     if(row){row[field]=e.target.value;save();refreshCompare();}};
   $('compareRows').addEventListener('input',updateCompare);$('compareRows').addEventListener('change',updateCompare);

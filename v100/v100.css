@@ -223,3 +223,32 @@ textarea::placeholder{color:#adb8af}
 .memo-total-amount{margin-left:auto;display:grid;gap:3px;justify-items:end;max-width:100%}
 .memo-total-amount strong{white-space:nowrap;font-size:clamp(17px,4.5vw,23px)}
 .memo-total-amount small{color:var(--sub);font-size:11px}
+
+/* Ver.1.00: v0.93 store illustrations and PriceLog app icon, copied locally. */
+.brandmark-image{padding:0;background:transparent;box-shadow:none;overflow:hidden;border-radius:13px}
+.brandmark-image img{width:100%;height:100%;display:block;object-fit:cover;border-radius:13px}
+.store-illustration{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:10px;background:linear-gradient(145deg,#f8f1df,#efe3c9);border:1px solid rgba(154,112,72,.13);box-shadow:0 1px 5px rgba(102,77,47,.08);overflow:hidden;vertical-align:middle}
+.store-illustration svg{width:30px;height:30px;display:block}
+.product-kind-store{align-items:center;gap:7px}
+.product-kind-store .store-illustration{margin-right:2px}
+.store-with-art{display:inline-flex!important;align-items:center;justify-content:flex-end;gap:6px}
+.store-with-art .store-illustration{width:26px;height:26px}
+.store-with-art .store-illustration svg{width:24px;height:24px}
+.memo-store-capacity .store-illustration{width:29px;height:29px}
+.memo-store-capacity .store-illustration svg{width:26px;height:26px}
+.kind-best-tag{display:inline-block;border-radius:7px;background:#e4f1e5;color:#286b40;border:1px solid #aaccad;padding:2px 6px;font-size:11px;font-weight:750;white-space:nowrap}
+.product-kind-line.is-kind-best{background:#fbfefb}
+.kind-unit-notice{font-size:11px;color:#786d47;padding:9px 12px;background:#fffbf0;border-bottom:1px solid #f1e7cc;line-height:1.5}
+.kind-other-details{border-top:1px solid #d5e4d8}
+.kind-other-details>summary{display:flex;align-items:center;justify-content:center;gap:8px;list-style:none;cursor:pointer;color:#326d49;background:#f2f8f3;font-size:13px;font-weight:750;min-height:43px;user-select:none}
+.kind-other-details>summary::-webkit-details-marker{display:none}
+.kind-other-details>summary::after{content:'⌄';font-size:16px;line-height:1}
+.kind-other-details[open]>summary::after{content:'⌃'}
+.kind-other-details>summary:hover{background:#e7f2e9}
+.kind-extra-rows .product-kind-line:last-child{border-bottom:0}
+@media(max-width:420px){.product-kind-store .store-illustration{width:30px;height:30px}.product-kind-store .store-illustration svg{width:27px;height:27px}.kind-best-tag{font-size:10px}}
+/* Unit field behaves exactly like other text inputs: no separate dropdown arrow. */
+.compare-unit input[data-suggest="unit"],.bulk-unit input[data-suggest="unit"]{width:100%;min-width:0}
+/* Keep comparison add button reachable, and two item cards visible initially. */
+.compare-panel>.panel-heading{align-items:center;flex-wrap:wrap}
+.compare-panel #addCompareRow{white-space:nowrap;position:relative;z-index:1}

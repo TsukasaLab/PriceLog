@@ -6,21 +6,21 @@
   <meta name="theme-color" content="#f5f6f3">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
-  <title>PriceLog Ver.1.00 試験画面</title>
-  <link rel="stylesheet" href="./v100.css?v=1.00.8">
-  <script src="./v100.js?v=1.00.8" defer></script>
+  <title>PriceLog Ver.1.00</title>
+  <link rel="stylesheet" href="./v100.css?v=1.00.9">
+  <script src="./v100.js?v=1.00.9" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
     <section class="auth-card">
-      <div class="brand auth-brand"><span class="brandmark">P</span><div><strong>PriceLog</strong><small>Ver.1.00 試験画面</small></div></div>
-      <p class="test-flag"><span class="flag-dot"></span>画面テスト専用・実際のパスワードは入力しないでください</p>
+      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00</small></div></div>
+      
       <div id="authStart" class="auth-step">
         <h1>利用方法を選択</h1>
         <p class="muted">アカウントなしでも機能をお試しいただけます。</p>
         <button id="chooseLogin" class="choice-button"><b>ログイン</b><small>登録済みのアカウントで利用</small></button>
         <button id="chooseRegister" class="choice-button"><b>新規登録</b><small>メールアドレスとパスワードで登録</small></button>
-        <button id="chooseGuest" class="choice-button guest-choice"><b>ログインなしで使用</b><small>試験用データを使って画面を確認</small></button>
+        <button id="chooseGuest" class="choice-button guest-choice"><b>ログインなしで使用</b><small>この端末で使用</small></button>
       </div>
       <div id="authLogin" class="auth-step hidden">
         <h1>ログイン</h1>
@@ -53,14 +53,14 @@
         <button id="backRegister" class="text-button" type="button">新規登録に戻る</button>
       </div>
       <p id="authMessage" class="notice hidden" role="status"></p>
-      <a class="return-link" href="../index.html">Ver.0.93 に戻る</a>
+      
     </section>
   </div>
 
   <div id="appShell" class="app-shell hidden">
     <header class="app-header">
-      <div class="brand"><span class="brandmark">P</span><div><strong>PriceLog</strong><small>Ver.1.00 <span class="trial-tag">試験用</span></small></div></div>
-      <div class="header-actions"><span class="scope-tag" title="クラウド未接続">試験データ</span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
+      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00</small></div></div>
+      <div class="header-actions"><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
     </header>
     <div class="app-body">
       <aside class="side-nav" aria-label="メニュー">
@@ -70,7 +70,6 @@
         <button data-nav="memo" class="nav">買い物メモ</button>
       </aside>
       <main class="content">
-        <div class="trial-banner"><b>Ver.1.00 試験画面</b><span>Ver.0.93の商品・設定・共有データは読み込まれません。</span></div>
         <section id="pageHome" class="page">
           <div class="page-heading"><div><small>HOME</small><h1>ホーム</h1><p>登録状況と最近の商品の確認</p></div></div>
           <div class="stat-grid">
@@ -78,7 +77,6 @@
             <button class="stat-card" data-jump="memo"><span>買い物メモ</span><strong id="statMemo">0<small> 件</small></strong><em>メモを開く</em></button>
           </div>
           <section class="panel"><div class="panel-heading"><h2>最近の商品</h2><button class="outline small" data-jump="products">すべて見る</button></div><div id="recentItems" class="item-stack"></div></section>
-          <section class="panel feature-guide"><h2>使い方</h2><p>画面下部中央の丸い「＋ 登録」から商品を追加できます。登録済みの商品は商品一覧で検索・編集できます。画面右上の設定からVer.0.93に戻れます。</p></section>
         </section>
         <section id="pageProducts" class="page hidden">
           <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>種類ごとにまとめ、店舗・内容量別の価格を確認できます。</p></div></div>
@@ -166,7 +164,7 @@
         <label class="full-row">種類<input id="itemName" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油"></label>
         <label class="full-row">メーカー・商品名（任意）<input id="itemInfo" data-suggest="info" autocomplete="off" maxlength="80" placeholder="例：日清キャノーラ油"></label>
         <label>内容量<input id="itemAmount" type="number" min="0.001" step="any" inputmode="decimal" placeholder="例：900"></label>
-        <label>単位<div class="unit-combo"><input id="itemUnit" data-suggest="unit" autocomplete="off" maxlength="12" placeholder="例：g、個" aria-label="単位（自由入力）"><button class="unit-choices" data-unit-choices type="button" aria-label="使用した単位から選択" aria-haspopup="listbox" aria-controls="suggestMenu">⌄</button></div></label>
+        <label>単位<input id="itemUnit" data-suggest="unit" autocomplete="off" maxlength="12" placeholder="例：g、個" aria-label="単位（自由入力・登録済み候補あり）"></label>
         <label class="full-row">店舗<input id="itemStore" data-suggest="store" autocomplete="off" maxlength="60" placeholder="例：アオキ"></label>
         <label class="full-row">通常価格（円）<input id="itemPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="例：548"></label>
         <label class="full-row">特売情報（任意）<textarea id="itemSpecial" data-suggest="special" maxlength="240" rows="2" placeholder="例：本日限り498円、2個で900円"></textarea></label>
