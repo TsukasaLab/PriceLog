@@ -6,6 +6,13 @@
   const BACKUP_FORMAT = 'PriceLog.v100.backup';
   const OLD_BACKUP_FORMAT = 'PriceLog.v100.trial.backup';
   const MODE_KEY='pricelog_v100_prod_mode_v1';
+  // Google認証から戻ったことを判定するための一時フラグ。商品データとは完全に別管理。
+  const OAUTH_PENDING_KEY='pricelog_v100_google_oauth_pending_v1';
+  const isOAuthPending=()=>{
+    const started=Number(localStorage.getItem(OAUTH_PENDING_KEY)||0);
+    return started>0 && Date.now()-started>=0 && Date.now()-started<15*60*1000;
+  };
+  const clearOAuthPending=()=>localStorage.removeItem(OAUTH_PENDING_KEY);
   const GUEST_KEY='pricelog_v100_prod_guest_v1';
   const CLOUD_KEY='pricelog_v100_prod_cloud_v1_';
   const CLOUD_SCOPE_KEY='pricelog_v100_prod_last_scope_v1_';
@@ -911,7 +918,12 @@
     }catch(error){authNotice('登録できませんでした。'+(error?.message||''));}
   });
   $('passwordForgot').addEventListener('click',()=>showAuth('authReset'));
-  $('loginGoogle').addEventListener('click',async()=>{try{await cloud.init();await cloud.googleLogin();}catch(e){authNotice('Googleログインを開始できません。'+e.message);}});
+  $('loginGoogle').addEventListener('click',async()=>{
+    // 認証後のリダイレクトではJSが最初から実行されるため、ログイン試行中であることを保存。
+    localStorage.setItem(OAUTH_PENDING_KEY,String(Date.now()));
+    try{await cloud.init();await cloud.googleLogin();}
+    catch(e){clearOAuthPending();authNotice('Googleログインを開始できません。'+e.message);}
+  });
   $('resetForm').addEventListener('submit',async e=>{
     e.preventDefault();const email=e.currentTarget.elements.email.value.trim().toLowerCase();
     try{await cloud.init();await cloud.resetPassword(email);authNotice('再設定用のメールを送信しました。Gmailをご確認ください。');}
@@ -1079,14 +1091,30 @@
   }
   // V100 boots from its own storage only. Never open or mutate v0.93 documents.
   (async()=>{
-    if(currentMode==='guest'){enterGuest();return;}
+    const oauthPending=isOAuthPending();
+    // ローカル利用を選んだ場合は維持。ただしGoogleログインから戻った場合は認証状態を確認。
+    if(currentMode==='guest'&&!oauthPending){enterGuest();return;}
     try{
       const user=await cloud.init();
-      if(user&&currentMode==='cloud'){
+      const isRecovery=location.hash.includes('type=recovery')||location.search.includes('type=recovery');
+      if(user&&isRecovery){
+        clearOAuthPending();showAuth('authNewPassword');
+      }else if(user&&(currentMode!=='guest'||oauthPending)){
+        // 初回GoogleログインではMODE_KEYが未設定だったため、旧コードではログイン画面に戻っていた。
         await enterCloud();
-        if(location.hash.includes('type=recovery')||location.search.includes('type=recovery'))showAuth('authNewPassword');
-      }else if(user&&(location.hash.includes('type=recovery')||location.search.includes('type=recovery'))){showAuth('authNewPassword');}
-      else showAuth();
-    }catch(error){if(!enterCloudOffline()){showAuth();authNotice('クラウドを利用できません。ログインなしで使用する場合は、端末内に保存されます。'+(error?.message||''));}}
+        clearOAuthPending();
+      }else{
+        clearOAuthPending();
+        if(currentMode==='guest')enterGuest();
+        else showAuth();
+      }
+    }catch(error){
+      // ログイン後のクラウド読込失敗を、未ログインと誤認しないようにエラー表示。
+      clearOAuthPending();
+      if(!enterCloudOffline()){
+        showAuth();
+        authNotice('認証・クラウドデータの読み込みに失敗しました。'+(error?.message||''));
+      }
+    }
   })();
 })();
