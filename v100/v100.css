@@ -134,3 +134,9 @@ textarea::placeholder{color:#adb8af}
 }
 /* Toast must not hide or intercept the frequently used center register button. */
 .toast{bottom:calc(114px + env(safe-area-inset-bottom));pointer-events:none}
+
+/* Ver.1.00: editing uses a dedicated visual state, without registration tabs. */
+.product-modal.is-editing .registration-tabs{display:none!important}
+.edit-item-summary{border:1px solid #d4e5d7;border-radius:10px;padding:10px 12px;margin:0 0 15px;background:#f3f9f4;color:#386348;line-height:1.5;font-size:13px;overflow-wrap:anywhere}
+/* Expanded native unit choices are grouped by measurement type; the selected value stays compact. */
+#itemUnit,[data-b-field="unit"],[data-c-field="unit"]{max-width:100%;text-overflow:ellipsis}

@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
   <title>PriceLog Ver.1.00 試験画面</title>
-  <link rel="stylesheet" href="./v100.css?v=1.00.4">
-  <script src="./v100.js?v=1.00.4" defer></script>
+  <link rel="stylesheet" href="./v100.css?v=1.00.5">
+  <script src="./v100.js?v=1.00.5" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
@@ -162,13 +162,13 @@
 
   <dialog id="productDialog" class="modal product-modal" aria-labelledby="productHeading"><form id="productForm" class="modal-shell" novalidate>
     <div class="modal-head"><h2 id="productHeading">商品登録</h2><button type="button" class="icon-button" data-close="productDialog" aria-label="閉じる">×</button></div>
-    <div class="registration-tabs" role="tablist" aria-label="商品登録の方法"><button id="tabSingle" class="registration-tab active" type="button" data-register-mode="single">個別登録</button><button id="tabBulk" class="registration-tab" type="button" data-register-mode="bulk">一括登録</button></div>
-    <div class="modal-body"><input id="editId" type="hidden">
+    <div id="registerTabs" class="registration-tabs" role="tablist" aria-label="商品登録の方法"><button id="tabSingle" class="registration-tab active" type="button" data-register-mode="single">個別登録</button><button id="tabBulk" class="registration-tab" type="button" data-register-mode="bulk">一括登録</button></div>
+    <div class="modal-body"><input id="editId" type="hidden"><div id="editItemSummary" class="edit-item-summary hidden" aria-live="polite"></div>
       <div id="singleFields" class="field-grid">
         <label class="full-row">種類<input id="itemName" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油"></label>
         <label class="full-row">メーカー・商品名（任意）<input id="itemInfo" data-suggest="info" autocomplete="off" maxlength="80" placeholder="例：日清キャノーラ油"></label>
         <label>内容量<input id="itemAmount" type="number" min="0.001" step="any" inputmode="decimal" placeholder="例：900"></label>
-        <label>単位<select id="itemUnit"><option value="個">個</option><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="L">L</option><option value="枚">枚</option><option value="本">本</option><option value="袋">袋</option><option value="箱">箱</option></select></label>
+        <label>単位<select id="itemUnit"><option value="g">g</option></select></label>
         <label class="full-row">店舗<input id="itemStore" data-suggest="store" autocomplete="off" maxlength="60" placeholder="例：アオキ"></label>
         <label class="full-row">通常価格（円）<input id="itemPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="例：548"></label>
         <label class="full-row">特売情報（任意）<textarea id="itemSpecial" data-suggest="special" maxlength="240" rows="2" placeholder="例：本日限り498円、2個で900円"></textarea></label>

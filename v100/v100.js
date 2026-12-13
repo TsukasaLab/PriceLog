@@ -12,6 +12,28 @@
   const timestamp = () => new Date().toISOString();
   const dateJST = () => new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});
   const yen = n => Number(n).toLocaleString('ja-JP',{maximumFractionDigits:2});
+  // Per-minimum-unit prices often fall below 0.01 yen. Never print a positive price as 0.00.
+  const yenUnit = value => {
+    const n=Number(value);
+    if(!Number.isFinite(n))return '-';
+    const places = n!==0 && Math.abs(n)<0.0001 ? 10 : 6;
+    return n.toLocaleString('ja-JP',{maximumFractionDigits:places});
+  };
+  // Single list for individual registration, bulk registration and shelf comparison.
+  const UNIT_OPTIONS = [
+    ['重さ',['mg','g','kg','t']],
+    ['容量',['ml','cc','cl','dl','L']],
+    ['長さ',['mm','cm','m']],
+    ['面積',['cm²','m²']],
+    ['個数・その他',['個','点','枚','本','袋','箱','パック','セット','組','缶','瓶','束','玉','粒','錠','ロール','食','人前','包','切れ','杯','着','足','台','冊','巻','片']]
+  ];
+  const UNIT_SET = new Set(UNIT_OPTIONS.flatMap(([,list])=>list));
+  function unitOptions(selected='g') {
+    const known = UNIT_OPTIONS.map(([label,items])=>`<optgroup label="${html(label)}">${items.map(u=>`<option value="${html(u)}"${selected===u?' selected':''}>${html(u)}</option>`).join('')}</optgroup>`).join('');
+    // Keep older or imported custom units editable without silently converting them to g.
+    return UNIT_SET.has(selected) ? known : `<option value="${html(selected)}" selected>${html(selected)}（旧データ）</option>`+known;
+  }
+
   const normalize = s => str(s).normalize('NFKC').trim().replace(/\s+/g,'').toLowerCase();
   const defaultCompare = () => [{id:newid(),info:'',amount:'',unit:'g',price:''},{id:newid(),info:'',amount:'',unit:'g',price:''}];
   function seed(){return {
@@ -82,16 +104,18 @@
   function actualPrice(p){return gross(p.price,p.taxMode,p.tax);}
   function unitBasis(n,unit){
     const a=Number(n);if(!Number.isFinite(a)||a<=0)return null;
-    if(unit==='kg')return {quantity:a*1000,key:'mass',denom:100,suffix:'100g'};
-    if(unit==='g')return {quantity:a,key:'mass',denom:100,suffix:'100g'};
-    if(unit==='mg')return {quantity:a/1000,key:'mass',denom:100,suffix:'100g'};
-    if(unit==='L')return {quantity:a*1000,key:'volume',denom:100,suffix:'100ml'};
-    if(unit==='ml')return {quantity:a,key:'volume',denom:100,suffix:'100ml'};
-    if(unit==='dl')return {quantity:a*100,key:'volume',denom:100,suffix:'100ml'};
-    if(unit==='cl')return {quantity:a*10,key:'volume',denom:100,suffix:'100ml'};
+    // Compare compatible quantities using a shared smallest display unit.
+    const mass={mg:0.001,g:1,kg:1000,t:1000000};
+    const volume={ml:1,cc:1,cl:10,dl:100,L:1000};
+    const length={mm:1,cm:10,m:1000};
+    const area={'cm²':1,'m²':10000};
+    if(Object.hasOwn(mass,unit))return {quantity:a*mass[unit],key:'mass',denom:1,suffix:'g'};
+    if(Object.hasOwn(volume,unit))return {quantity:a*volume[unit],key:'volume',denom:1,suffix:'ml'};
+    if(Object.hasOwn(length,unit))return {quantity:a*length[unit],key:'length',denom:1,suffix:'mm'};
+    if(Object.hasOwn(area,unit))return {quantity:a*area[unit],key:'area',denom:1,suffix:'cm²'};
     return {quantity:a,key:`count:${unit}`,denom:1,suffix:unit||'個'};
   }
-  function unitPrice(p){const b=unitBasis(p.amount,p.unit),price=actualPrice(p);return b&&price!=null?`${yen(price/b.quantity*b.denom)}円/${b.suffix}`:'単価未登録';}
+  function unitPrice(p){const b=unitBasis(p.amount,p.unit),price=actualPrice(p);return b&&price!=null?`${yenUnit(price/b.quantity)}円/${b.suffix}`:'単価未登録';}
   function variantKey(p){const b=unitBasis(p.amount,p.unit);return [normalize(p.name),normalize(p.info),b?.key||p.unit,b?.quantity||p.amount].join('|');}
   function categoryName(p){return state.labels.find(x=>x.id===p.labelId)?.name||'未分類';}
   function showAuth(step='authStart'){
@@ -241,7 +265,7 @@
     const basis=unitBasis(r.amount,r.unit),price=gross(r.price,state.compareTaxMode,state.compareTax);
     if(!basis||price==null)return null;
     const normalized=price/basis.quantity;
-    return {key:basis.key,normalized,display:`${yen(normalized*basis.denom)}円/${basis.suffix}`,gross:price};
+    return {key:basis.key,normalized,display:`${yenUnit(normalized)}円/${basis.suffix}`,gross:price};
   }
   function renderCompare(){
     $('compareKind').value=state.compareKind||'';$('compareStore').value=state.compareStore||'';
@@ -249,7 +273,7 @@
     $('compareTax').innerHTML=[...new Set([state.reducedTax,state.standardTax,0,state.compareTax])].map(v=>`<option value="${v}">${v}%</option>`).join('');
     $('compareTax').value=String(state.compareTax);
     $('compareRows').innerHTML=state.compareRows.map((r,i)=>{
-      const options=['g','kg','ml','L','個','枚','本','袋','箱'].map(u=>`<option value="${u}"${u===r.unit?' selected':''}>${u}</option>`).join('');
+      const options=unitOptions(r.unit);
       return `<div class="compare-row" data-compare-id="${html(r.id)}">
         <div class="compare-row-head"><b>比較商品 ${i+1}</b><button type="button" class="compare-remove" data-remove-compare="${html(r.id)}" aria-label="比較商品を削除">×</button></div>
         <label class="compare-name">メーカー・商品名（任意）<input data-c-field="info" data-suggest="info" maxlength="80" value="${html(r.info)}" autocomplete="off" placeholder="例：メーカーA"></label>
@@ -292,7 +316,7 @@
   }
   function emptyBulkRow(){return {id:newid(),name:'',info:'',amount:'',unit:'g',price:'',special:'',labelId:''};}
   function switchRegisterMode(mode){
-    activeRegisterMode=mode==='bulk'?'bulk':'single';
+    activeRegisterMode=$('editId').value?'single':(mode==='bulk'?'bulk':'single');
     $('singleFields').classList.toggle('hidden',activeRegisterMode!=='single');$('bulkFields').classList.toggle('hidden',activeRegisterMode!=='bulk');
     $('tabSingle').classList.toggle('active',activeRegisterMode==='single');$('tabBulk').classList.toggle('active',activeRegisterMode==='bulk');
     $('tabSingle').setAttribute('aria-selected',String(activeRegisterMode==='single'));$('tabBulk').setAttribute('aria-selected',String(activeRegisterMode==='bulk'));
@@ -302,19 +326,27 @@
   }
   function openAdd(id=''){
     const p=state.products.find(x=>x.id===id);
-    $('productHeading').textContent=p?'商品編集':'商品登録';$('editId').value=p?.id||'';
+    if(id&&!p){toast('編集する商品が見つかりません。');return;}
+    closeSuggestions();
+    const editing=!!p;
+    $('productDialog').classList.toggle('is-editing',editing);
+    $('productHeading').textContent=editing?'商品編集':'商品登録';$('editId').value=p?.id||'';
+    $('editItemSummary').textContent=editing?`${p.name}${p.info?' ／ '+p.info:''} ／ ${p.amount}${p.unit} ／ ${p.store}`:'';
+    $('editItemSummary').classList.toggle('hidden',!editing);
+    $('registerTabs').classList.toggle('hidden',editing);
     $('itemName').value=p?.name||'';$('itemInfo').value=p?.info||'';$('itemStore').value=p?.store||'';
-    $('itemAmount').value=p?.amount??'';$('itemUnit').value=p?.unit||'g';$('itemPrice').value=p?.price??'';$('itemSpecial').value=p?.special||'';
+    $('itemAmount').value=p?.amount??'';$('itemUnit').innerHTML=unitOptions(p?.unit||'g');$('itemUnit').value=p?.unit||'g';$('itemPrice').value=p?.price??'';$('itemSpecial').value=p?.special||'';
     $('itemTaxMode').value=p?.taxMode||state.defaultPriceType;fillTax($('itemTax'),p?.tax??state.reducedTax);
     updateLabelOptions();$('itemLabel').value=p?.labelId||'';
     $('removeItem').classList.toggle('hidden',!p);
     $('tabBulk').disabled=!!p;$('productError').classList.add('hidden');
     bulkRows=[emptyBulkRow(),emptyBulkRow()];$('bulkStore').value='';$('bulkTaxMode').value=state.defaultPriceType;fillTax($('bulkTax'),state.reducedTax);
     switchRegisterMode(p?'single':state.defaultMode);
+    if(p)$('saveProductBtn').textContent='変更を保存';
     $('productDialog').showModal();requestAnimationFrame(()=>(activeRegisterMode==='bulk'?$('bulkStore'):$('itemName')).focus());
   }
   function renderBulkRows(){
-    const opts=unit=>['g','kg','ml','L','個','枚','本','袋','箱'].map(x=>`<option value="${x}"${unit===x?' selected':''}>${x}</option>`).join('');
+    const opts=unit=>unitOptions(unit);
     $('bulkRows').innerHTML=bulkRows.map((r,i)=>`<div class="bulk-registration-row" data-bulk-id="${html(r.id)}">
       <div class="bulk-row-head"><b>商品 ${i+1}</b><button type="button" class="danger-outline small" data-remove-bulk="${html(r.id)}" ${bulkRows.length<=1?'disabled':''}>削除</button></div>
       <label class="bulk-type">種類<input data-b-field="name" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油" value="${html(r.name)}"></label>
@@ -328,7 +360,7 @@
   }
   function refreshCalc(){
     const price=gross($('itemPrice').value,$('itemTaxMode').value,$('itemTax').value),basis=unitBasis($('itemAmount').value,$('itemUnit').value);
-    $('productCalculated').textContent=price==null?'通常価格を入力してください。':`税込価格 ${yen(price)}円${basis?' ・ 単価 '+yen(price/basis.quantity*basis.denom)+'円/'+basis.suffix:''}`;
+    $('productCalculated').textContent=price==null?'通常価格を入力してください。':`税込価格 ${yen(price)}円${basis?' ・ 単価 '+yenUnit(price/basis.quantity)+'円/'+basis.suffix:''}`;
   }
   function productInput(name,info,store,amount,unit,price,special,taxMode,tax,labelId,id=''){
     return {id:id||newid(),name:name.trim(),info:info.trim(),store:store.trim(),amount:Number(amount),unit,price:Number(price),special:special.trim(),taxMode,tax:Number(tax),labelId,updatedAt:timestamp()};
@@ -495,14 +527,27 @@
     menu.style.bottom=below>175?'auto':`${Math.max(4,innerHeight-rect.top+4)}px`;
     menu.classList.remove('hidden');
   }
-  document.addEventListener('focusin',e=>{if(e.target?.matches('[data-suggest]'))showSuggestions(e.target);});
+  // Open suggestions only when the field is tapped/clicked, not on automatic focus.
+  // Pointerdown also closes the menu when the user taps a non-input area.
+  document.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('#suggestMenu')&&!e.target.closest('[data-suggest]'))closeSuggestions();
+  });
+  document.addEventListener('click',e=>{
+    const input=e.target.closest('[data-suggest]');
+    if(input){showSuggestions(input);return;}
+    if(!e.target.closest('#suggestMenu'))closeSuggestions();
+  });
   document.addEventListener('input',e=>{
-    if(e.target?.matches('[data-suggest]')){
-      if(e.target.id==='memoAddName')e.target.dataset.productId='';
-      showSuggestions(e.target);
+    if(!e.target?.matches('[data-suggest]'))return;
+    if(e.target.id==='memoAddName')e.target.dataset.productId='';
+    if(suggestInput===e.target)showSuggestions(e.target);
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){closeSuggestions();return;}
+    if(e.target?.matches('[data-suggest]') && (e.key==='ArrowDown'||(e.key==='Enter'&&e.target.tagName!=='TEXTAREA'))){
+      if(suggestInput!==e.target){e.preventDefault();showSuggestions(e.target);}
     }
   });
-  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#suggestMenu')&&!e.target.matches('[data-suggest]'))closeSuggestions();});
   document.addEventListener('scroll',e=>{if(suggestInput && !e.target?.closest?.('#suggestMenu'))closeSuggestions();},true);
   // Auth is a mock only; never transmit or persist entered credentials.
   $('chooseLogin').addEventListener('click',()=>showAuth('authLogin'));
