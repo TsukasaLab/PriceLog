@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6f3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'; frame-src 'none'">
+  <meta name="robots" content="noindex,nofollow">
+  <title>PriceLog Ver.1.00 試験画面</title>
+  <link rel="stylesheet" href="./v100.css">
+  <script src="./v100.js" defer></script>
+</head>
+<body>
+  <div id="authShell" class="auth-shell">
+    <section class="auth-card">
+      <div class="brand auth-brand"><span class="brandmark">P</span><div><strong>PriceLog</strong><small>Ver.1.00 試験画面</small></div></div>
+      <p class="test-flag"><span class="flag-dot"></span>画面テスト専用・実際のパスワードは入力しないでください</p>
+      <div id="authStart" class="auth-step">
+        <h1>利用方法を選択</h1>
+        <p class="muted">アカウントなしでも機能をお試しいただけます。</p>
+        <button id="chooseLogin" class="choice-button"><b>ログイン</b><small>登録済みのアカウントで利用</small></button>
+        <button id="chooseRegister" class="choice-button"><b>新規登録</b><small>メールアドレスとパスワードで登録</small></button>
+        <button id="chooseGuest" class="choice-button guest-choice"><b>ログインなしで使用</b><small>試験用データを使って画面を確認</small></button>
+      </div>
+      <div id="authLogin" class="auth-step hidden">
+        <h1>ログイン</h1>
+        <form id="loginForm" novalidate>
+          <label>Gmailアドレス<input type="email" name="email" placeholder="example@gmail.com" autocomplete="off" required></label>
+          <label>パスワード<span class="password-wrap"><input type="password" name="password" placeholder="パスワード" autocomplete="off" required><button type="button" class="reveal" aria-label="パスワードを表示" aria-pressed="false" title="パスワードの表示切替"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.4-5.6 9.8-5.6 9.8 5.6 9.8 5.6-3.4 5.6-9.8 5.6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M3 21L21 3"/></svg></button></span></label>
+          <button class="primary full" type="submit">ログイン</button>
+        </form>
+        <p class="hint">試験画面のため、実際のログインやクラウド接続は行いません。テスト用の架空の入力値を使用してください。</p>
+        <button class="text-button auth-back" type="button">利用方法の選択に戻る</button>
+      </div>
+      <div id="authRegister" class="auth-step hidden">
+        <h1>新規登録</h1>
+        <p class="muted">最初にメールアドレスとパスワードを入力してください。テスト用の架空の入力値でお試しください。</p>
+        <form id="registerForm" novalidate>
+          <label>Gmailアドレス<input type="email" name="email" placeholder="example@gmail.com" autocomplete="off" required></label>
+          <label>パスワード<span class="password-wrap"><input type="password" name="password" placeholder="パスワード" autocomplete="off" minlength="8" required><button type="button" class="reveal" aria-label="パスワードを表示" aria-pressed="false" title="パスワードの表示切替"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.4-5.6 9.8-5.6 9.8 5.6 9.8 5.6-3.4 5.6-9.8 5.6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M3 21L21 3"/></svg></button></span></label>
+          <button class="primary full" type="submit">確認入力へ進む</button>
+        </form>
+        <button class="text-button auth-back" type="button">利用方法の選択に戻る</button>
+      </div>
+      <div id="authConfirm" class="auth-step hidden">
+        <h1>登録内容の確認</h1>
+        <p class="muted">メールアドレスとパスワードをもう一度入力してください。</p>
+        <form id="confirmForm" novalidate>
+          <label>Gmailアドレス（確認用）<input type="email" name="email" placeholder="もう一度入力" autocomplete="off" required></label>
+          <label>パスワード（確認用）<span class="password-wrap"><input type="password" name="password" placeholder="もう一度入力" autocomplete="off" required><button type="button" class="reveal" aria-label="パスワードを表示" aria-pressed="false" title="パスワードの表示切替"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.4-5.6 9.8-5.6 9.8 5.6 9.8 5.6-3.4 5.6-9.8 5.6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M3 21L21 3"/></svg></button></span></label>
+          <button class="primary full" type="submit">入力内容を確認</button>
+        </form>
+        <button id="backRegister" class="text-button" type="button">新規登録に戻る</button>
+      </div>
+      <p id="authMessage" class="notice hidden" role="status"></p>
+      <a class="return-link" href="../index.html">Ver.0.93 に戻る</a>
+    </section>
+  </div>
+
+  <div id="appShell" class="app-shell hidden">
+    <header class="app-header">
+      <div class="brand"><span class="brandmark">P</span><div><strong>PriceLog</strong><small>Ver.1.00 <span class="trial-tag">試験用</span></small></div></div>
+      <div class="header-actions"><span class="scope-tag" title="クラウド未接続">試験データ</span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button><button id="openAdd" class="primary top-add" type="button">＋登録</button></div>
+    </header>
+    <div class="app-body">
+      <aside class="side-nav" aria-label="メニュー">
+        <button data-nav="home" class="nav active">ホーム</button>
+        <button data-nav="products" class="nav">商品一覧</button>
+        <button data-nav="compare" class="nav">売り場比較</button>
+        <button data-nav="memo" class="nav">買い物メモ</button>
+      </aside>
+      <main class="content">
+        <div class="trial-banner"><b>Ver.1.00 試験画面</b><span>Ver.0.93の商品・設定・共有データは読み込まれません。</span></div>
+        <section id="pageHome" class="page">
+          <div class="page-heading"><div><small>HOME</small><h1>ホーム</h1><p>登録状況と最近の商品の確認</p></div></div>
+          <div class="stat-grid">
+            <button class="stat-card" data-jump="products"><span>登録商品</span><strong id="statProducts">0<small> 件</small></strong><em>商品一覧を開く</em></button>
+            <button class="stat-card" data-jump="memo"><span>買い物メモ</span><strong id="statMemo">0<small> 件</small></strong><em>メモを開く</em></button>
+          </div>
+          <section class="panel"><div class="panel-heading"><h2>最近の商品</h2><button class="outline small" data-jump="products">すべて見る</button></div><div id="recentItems" class="item-stack"></div></section>
+          <section class="panel feature-guide"><h2>使い方</h2><p>「＋登録」から商品を追加できます。登録済みの商品は商品一覧で検索・編集できます。画面右上の設定からVer.0.93に戻れます。</p></section>
+        </section>
+        <section id="pageProducts" class="page hidden">
+          <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>商品や店舗を検索して価格を確認できます。</p></div><button class="primary" data-add="true">＋商品登録</button></div>
+          <div class="panel filters"><label class="sr-only" for="searchProducts">商品検索</label><input id="searchProducts" type="search" placeholder="商品名・店舗名で検索"><label class="sr-only" for="filterLabel">分類</label><select id="filterLabel"><option value="all">すべての分類</option></select><select id="sortProducts" aria-label="並べ替え"><option value="name">名前順</option><option value="recent">更新順</option><option value="price">価格が安い順</option></select></div>
+          <div class="list-meta"><strong id="productSummary">商品一覧</strong><span id="productCount">0件</span></div>
+          <div id="productItems" class="item-stack"></div>
+        </section>
+        <section id="pageCompare" class="page hidden">
+          <div class="page-heading"><div><small>COMPARE</small><h1>売り場比較</h1><p>容量と価格から税込単価を比較します。</p></div></div>
+          <section class="panel compare-panel"><div class="panel-heading"><h2>比較する商品</h2><button id="addCompareRow" class="outline small">＋行を追加</button></div><div id="compareRows" class="compare-rows"></div><div class="compare-hint" id="compareResult">比較する商品を入力してください。</div></section>
+        </section>
+        <section id="pageMemo" class="page hidden">
+          <div class="page-heading"><div><small>SHOPPING MEMO</small><h1>買い物メモ</h1><p>商品一覧から追加した商品を確認できます。</p></div></div>
+          <section class="panel"><div class="memo-total"><span>予定金額（税込）</span><strong id="memoTotal">0円</strong></div><div id="memoItems" class="item-stack"></div></section>
+        </section>
+      </main>
+    </div>
+    <nav class="bottom-nav" aria-label="画面切替"><button data-nav="home" class="nav active"><span>⌂</span>ホーム</button><button data-nav="products" class="nav"><span>▤</span>商品一覧</button><button data-nav="compare" class="nav"><span>≒</span>売り場比較</button><button data-nav="memo" class="nav"><span>☑</span>買い物メモ</button></nav>
+  </div>
+
+  <dialog id="settingsDialog" class="modal" aria-labelledby="settingsHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="settingsHeading">設定</h2><button class="icon-button" data-close="settingsDialog" aria-label="閉じる" type="button">×</button></div>
+      <div class="modal-body">
+        <section class="setting-section"><h3>画面切替（試験用）</h3><a href="../index.html" role="button" class="outline full link-button">Ver.0.93 に切り替える</a><p class="hint">Ver.0.93の保存データには影響しません。</p></section>
+        <section class="setting-section"><h3>商品登録</h3><label>初期状態<select id="defaultKind"><option value="product">商品名</option><option value="type">種類比較</option></select></label></section>
+        <section class="setting-section"><h3>商品ラベル</h3><div class="inline-controls"><input id="newLabel" maxlength="24" placeholder="ラベル名"><button id="addLabel" class="outline" type="button">追加</button></div><div id="labelItems" class="label-items"></div></section>
+        <section class="setting-section"><h3>データ管理</h3><p class="hint">試験用のデータは現在のブラウザタブ内だけに一時保存されます。実際のクラウドには保存されません。</p><button class="outline full" type="button" disabled>エクスポート（実装予定）</button><button class="outline full" type="button" disabled>インポート（実装予定）</button></section>
+        <section class="setting-section danger-section"><h3>商品データ削除</h3><p>表示中の商品情報を全て削除します。</p><button id="deleteAll" class="danger full" type="button">商品情報削除</button></section>
+        <section class="setting-section"><h3>アカウント</h3><p class="hint">ログイン・新規登録画面は動作確認専用です。アカウントは作成されません。</p><button id="testAuthScreen" class="outline full" type="button">ログイン画面を確認する</button></section>
+      </div><div class="modal-foot"><button class="outline" data-close="settingsDialog" type="button">閉じる</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="productDialog" class="modal" aria-labelledby="productHeading"><form id="productForm" class="modal-shell" novalidate>
+    <div class="modal-head"><h2 id="productHeading">商品登録</h2><button type="button" class="icon-button" data-close="productDialog" aria-label="閉じる">×</button></div>
+    <div class="modal-body"><input id="editId" type="hidden"><div class="field-grid">
+      <label>登録方法<select id="itemKind"><option value="product">商品名</option><option value="type">種類比較</option></select></label>
+      <label>ラベル<select id="itemLabel"><option value="">未分類</option></select></label>
+      <label class="full-row">商品名<input id="itemName" required maxlength="80" placeholder="商品名"></label>
+      <label class="full-row">商品情報<input id="itemInfo" maxlength="80" placeholder="メーカー・内容など（任意）"></label>
+      <label class="full-row">店舗<input id="itemStore" required maxlength="60" placeholder="店舗名"></label>
+      <label>内容量<input id="itemAmount" type="number" inputmode="decimal" min="0.001" step="any" required placeholder="内容量"></label>
+      <label>単位<select id="itemUnit"><option value="個">個</option><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="L">L</option><option value="枚">枚</option><option value="本">本</option><option value="袋">袋</option><option value="箱">箱</option></select></label>
+      <label>通常価格（円）<input id="itemPrice" type="number" inputmode="decimal" min="0" step="any" required placeholder="通常価格"></label>
+      <label>安売価格（任意）<input id="itemSale" type="number" inputmode="decimal" min="0" step="any" placeholder="安売価格"></label>
+      <label>価格の税区分<select id="itemTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
+      <label>税率<select id="itemTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
+    </div><p id="productCalculated" class="calc-result">内容量・通常価格を入力してください。</p><p id="productError" class="error hidden" role="alert"></p></div>
+    <div class="modal-foot"><button id="removeItem" class="danger-outline hidden" type="button">削除</button><button class="outline" type="button" data-close="productDialog">キャンセル</button><button class="primary" type="submit">保存</button></div>
+  </form></dialog>
+
+  <dialog id="confirmDeleteDialog" class="modal confirm-modal" aria-labelledby="confirmHeading"><div class="modal-shell"><div class="modal-head"><h2 id="confirmHeading">削除の確認</h2><button type="button" class="icon-button" data-close="confirmDeleteDialog" aria-label="閉じる">×</button></div><div class="modal-body"><p id="confirmDeleteText">表示中の商品情報を全て削除します。この操作は元に戻せません。削除してもよろしいですか？</p></div><div class="modal-foot"><button class="outline" data-close="confirmDeleteDialog" type="button">キャンセル</button><button id="confirmDelete" class="danger" type="button">削除する</button></div></div></dialog>
+  <div id="toast" class="toast hidden" role="status"></div>
+</body>
+</html>
