@@ -102,13 +102,43 @@
   <dialog id="settingsDialog" class="modal" aria-labelledby="settingsHeading">
     <div class="modal-shell"><div class="modal-head"><h2 id="settingsHeading">設定</h2><button class="icon-button" data-close="settingsDialog" aria-label="閉じる" type="button">×</button></div>
       <div class="modal-body">
-        <section class="setting-section"><h3>画面切替（試験用）</h3><a href="../index.html" role="button" class="outline full link-button">Ver.0.93 に切り替える</a><p class="hint">Ver.0.93の保存データには影響しません。</p></section>
+        <section class="setting-section"><h3>画面切替（試験用）</h3><a href="../index.html" role="button" class="outline full link-button">Ver.0.93 に切り替える</a></section>
+        <section class="setting-section"><h3>ヘルプ</h3><a href="./guide.html" class="outline full link-button" target="_blank" rel="noopener">はじめに・使い方</a></section>
+        <section class="setting-section"><h3>消費税</h3><div class="setting-grid-two"><label>標準税率<span class="percentage-input"><input id="standardTax" type="number" inputmode="decimal" min="0" max="100" step="any" value="10"><span>%</span></span></label><label>軽減税率<span class="percentage-input"><input id="reducedTax" type="number" inputmode="decimal" min="0" max="100" step="any" value="8"><span>%</span></span></label></div></section>
+        <section class="setting-section"><h3>価格入力</h3><label>初期状態<select id="defaultPriceType"><option value="inc">税込</option><option value="ex">税抜</option></select></label></section>
         <section class="setting-section"><h3>商品登録</h3><label>初期状態<select id="defaultKind"><option value="product">商品名</option><option value="type">種類比較</option></select></label></section>
-        <section class="setting-section"><h3>商品ラベル</h3><div class="inline-controls"><input id="newLabel" maxlength="24" placeholder="ラベル名"><button id="addLabel" class="outline" type="button">追加</button></div><div id="labelItems" class="label-items"></div></section>
-        <section class="setting-section"><h3>データ管理</h3><p class="hint">試験用のデータは現在のブラウザタブ内だけに一時保存されます。実際のクラウドには保存されません。</p><button class="outline full" type="button" disabled>エクスポート（実装予定）</button><button class="outline full" type="button" disabled>インポート（実装予定）</button></section>
+        <section class="setting-section"><h3>商品ラベル</h3><button id="manageLabels" class="outline full" type="button">ラベル管理（追加・変更・並び替え）</button></section>
+        <section class="setting-section"><h3>データ管理</h3>
+          <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button></div>
+          <input id="backupFileInput" class="hidden" type="file" accept=".json,application/json">
+          <div class="setting-subhead">別の端末とのデータ共有</div>
+          <div class="setting-button-stack"><button id="shareProducts" class="outline full" type="button">共有する商品を選ぶ</button><button id="mergeSharedData" class="outline full" type="button">共有データを追加する</button></div>
+          <input id="sharedFileInput" class="hidden" type="file" accept=".json,application/json">
+        </section>
         <section class="setting-section danger-section"><h3>商品データ削除</h3><p>表示中の商品情報を全て削除します。</p><button id="deleteAll" class="danger full" type="button">商品情報削除</button></section>
-        <section class="setting-section"><h3>アカウント</h3><p class="hint">ログイン・新規登録画面は動作確認専用です。アカウントは作成されません。</p><button id="testAuthScreen" class="outline full" type="button">ログイン画面を確認する</button></section>
-      </div><div class="modal-foot"><button class="outline" data-close="settingsDialog" type="button">閉じる</button></div>
+        <section class="setting-section"><h3>アカウント</h3><button id="testAuthScreen" class="outline full" type="button">ログイン・新規登録画面を開く</button><p class="hint">クラウド保存・家族共有は、この試験画面では利用できません。</p></section>
+      </div><div class="modal-foot"><button class="outline" data-close="settingsDialog" type="button">閉じる</button><button id="saveSettings" class="primary" type="button">設定を保存</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="labelManagerDialog" class="modal" aria-labelledby="labelManagerHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="labelManagerHeading">ラベル管理</h2><button class="icon-button" data-close="labelManagerDialog" aria-label="閉じる" type="button">×</button></div>
+      <div class="modal-body">
+        <div class="inline-controls"><input id="newLabel" maxlength="32" placeholder="ラベル名" aria-label="新しいラベル名"><button id="addLabel" class="outline" type="button">追加</button></div>
+        <p class="hint" id="labelCount"></p>
+        <div id="labelItems" class="label-manager-list"></div>
+      </div>
+      <div class="modal-foot"><button class="outline" data-close="labelManagerDialog" type="button">閉じる</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="shareDialog" class="modal" aria-labelledby="shareHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="shareHeading">共有する商品を選ぶ</h2><button class="icon-button" data-close="shareDialog" aria-label="閉じる" type="button">×</button></div>
+      <div class="modal-body">
+        <input id="shareSearch" type="search" placeholder="商品名・店舗名で検索" aria-label="共有する商品の検索">
+        <div class="share-controls"><button id="shareAll" class="outline small" type="button">すべて選択</button><button id="shareNone" class="outline small" type="button">すべて解除</button><span id="shareCount" class="hint"></span></div>
+        <div id="shareProductItems" class="share-items"></div>
+      </div><div class="modal-foot"><button class="outline" data-close="shareDialog" type="button">キャンセル</button><button id="shareExport" class="primary" type="button">選択した商品を書き出す</button></div>
     </div>
   </dialog>
 

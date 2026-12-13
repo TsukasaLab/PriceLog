@@ -19,7 +19,7 @@
       {id:'sample-3',kind:'type',name:'食用油',info:'900g',store:'業務スーパー',amount:900,unit:'g',price:598,salePrice:499,taxMode:'ex',tax:8,labelId:'seasoning',updatedAt:'2026-12-12T08:00:00Z'},
       {id:'sample-4',kind:'type',name:'食用油',info:'1kg',store:'サンディ',amount:1,unit:'kg',price:638,salePrice:'',taxMode:'inc',tax:8,labelId:'seasoning',updatedAt:'2026-12-12T09:00:00Z'}
     ],
-    memoIds:['sample-2'],checkedIds:[],defaultKind:'product',
+    memoIds:['sample-2'],checkedIds:[],defaultKind:'product',defaultPriceType:'inc',standardTax:10,reducedTax:8,
     compareRows:[{id:'c1',info:'商品A',amount:900,unit:'g',price:548,salePrice:''},{id:'c2',info:'商品B',amount:1,unit:'kg',price:598,salePrice:499}]
   });
   const load = () => {
@@ -35,6 +35,7 @@
   let currentPage = 'home';
   let pendingRegistration = null; // never written to storage
   let confirmHandler = null;
+  let selectedShareIds = new Set();
   let toastTimer = null;
   const save = () => {
     try { sessionStorage.setItem(SESSION_KEY,JSON.stringify(state)); }
@@ -130,8 +131,26 @@
     }).join(''):'<div class="empty-state">買い物メモは空です。商品一覧から追加できます。</div>';
   }
   function renderLabels(){
-    $('labelItems').innerHTML=state.labels.map(l=>`<span class="label-item">${safe(l.name)}<button type="button" data-label-delete="${safe(l.id)}" aria-label="${safe(l.name)}を削除">×</button></span>`).join('');
     refreshLabelOptions();
+    $('labelCount').textContent=`${state.labels.length}種類のラベル`;
+    const host=$('labelItems');host.textContent='';
+    state.labels.forEach((label,index)=>{
+      const row=document.createElement('div');row.className='label-manager-row';
+      const input=document.createElement('input');input.type='text';input.maxLength=32;input.value=label.name;input.setAttribute('aria-label',`ラベル名：${label.name}`);
+      input.addEventListener('change',()=>{
+        const next=input.value.trim();
+        if(!next || state.labels.some(l=>l.id!==label.id && l.name.normalize('NFKC').toLowerCase()===next.normalize('NFKC').toLowerCase())){
+          toast('ラベル名を確認してください。同じ名前は登録できません。');input.value=label.name;return;
+        }
+        label.name=next;save();renderAll();
+      });
+      const up=document.createElement('button');up.className='outline small';up.type='button';up.textContent='↑';up.setAttribute('aria-label',`${label.name}を上へ移動`);up.disabled=index===0;
+      up.addEventListener('click',()=>{[state.labels[index-1],state.labels[index]]=[state.labels[index],state.labels[index-1]];save();renderAll();});
+      const down=document.createElement('button');down.className='outline small';down.type='button';down.textContent='↓';down.setAttribute('aria-label',`${label.name}を下へ移動`);down.disabled=index===state.labels.length-1;
+      down.addEventListener('click',()=>{[state.labels[index+1],state.labels[index]]=[state.labels[index],state.labels[index+1]];save();renderAll();});
+      const del=document.createElement('button');del.className='outline small';del.type='button';del.textContent='削除';del.dataset.labelDelete=label.id;
+      row.append(input,up,down,del);host.appendChild(row);
+    });
   }
   function calcLine(row){
     const basis=unitBasis(row.amount,row.unit),normal=gross(row.price,'inc',0),sale=row.salePrice===''?null:gross(row.salePrice,'inc',0);
@@ -159,7 +178,30 @@
     const valid=rows.filter(x=>x.calc).length;
     $('compareResult').textContent=valid>=2?'同じ種類の単位を換算して比較しています。単位が違う種類同士は順位を付けません。':'容量と価格を2件以上入力すると比較できます。';
   }
-  function renderAll(){renderLabels();renderHome();renderProducts();renderMemo();renderCompare();$('defaultKind').value=state.defaultKind;}
+  function renderSettings(){
+    $('defaultKind').value=state.defaultKind==='type'?'type':'product';
+    $('defaultPriceType').value=state.defaultPriceType==='ex'?'ex':'inc';
+    $('standardTax').value=state.standardTax??10;
+    $('reducedTax').value=state.reducedTax??8;
+  }
+  function renderAll(){renderLabels();renderHome();renderProducts();renderMemo();renderCompare();if(!$('settingsDialog').open)renderSettings();}
+  function fillItemTax(value){
+    const select=$('itemTax');
+    const taxes=[state.reducedTax??8,state.standardTax??10,0,value].map(Number).filter(x=>Number.isFinite(x)&&x>=0);
+    select.innerHTML=[...new Set(taxes)].map(x=>`<option value="${x}">${x}%</option>`).join('');
+    select.value=String(value??state.reducedTax??8);
+  }
+  function saveSettings(){
+    const standard=Number($('standardTax').value),reduced=Number($('reducedTax').value);
+    if(!Number.isFinite(standard)||!Number.isFinite(reduced)||standard<0||reduced<0||standard>100||reduced>100||$('standardTax').value===''||$('reducedTax').value===''){
+      toast('消費税率は0〜100の数字で入力してください。');return;
+    }
+    state.standardTax=standard;state.reducedTax=reduced;
+    state.defaultKind=$('defaultKind').value==='type'?'type':'product';
+    state.defaultPriceType=$('defaultPriceType').value==='ex'?'ex':'inc';
+    save();$('settingsDialog').close();toast('設定を保存しました。');
+  }
+
 
   function openAdd(id=''){
     const item=state.products.find(p=>p.id===id);
@@ -173,8 +215,8 @@
     $('itemUnit').value=item?.unit||'個';
     $('itemPrice').value=item?.price??'';
     $('itemSale').value=item?.salePrice??'';
-    $('itemTaxMode').value=item?.taxMode||'inc';
-    $('itemTax').value=String(item?.tax??8);
+    $('itemTaxMode').value=item?.taxMode||state.defaultPriceType||'inc';
+    fillItemTax(item?.tax??state.reducedTax??8);
     $('itemLabel').value=item?.labelId||'';
     $('removeItem').classList.toggle('hidden',!item);
     $('productError').classList.add('hidden');
@@ -199,11 +241,112 @@
     const idx=state.products.findIndex(p=>p.id===id);if(idx>=0)state.products[idx]=product;else state.products.push(product);
     save();renderAll();$('productDialog').close();toast(idx>=0?'試験商品を更新しました。':'試験商品を登録しました。');
   }
-  function askDelete(message,callback){confirmHandler=callback;$('confirmDeleteText').textContent=message;$('confirmDeleteDialog').showModal();}
+  function askConfirm(title,message,buttonText,callback){
+    confirmHandler=callback;
+    $('confirmHeading').textContent=title;
+    $('confirmDeleteText').textContent=message;
+    $('confirmDelete').textContent=buttonText;
+    $('confirmDeleteDialog').showModal();
+  }
+  function askDelete(message,callback){askConfirm('削除の確認',message,'削除する',callback);}
+
   function deleteItem(){
     const id=$('editId').value;const item=state.products.find(p=>p.id===id);if(!item)return;
     askDelete(`「${item.name}」を削除します。この操作は元に戻せません。削除してもよろしいですか？`,()=>{
       state.products=state.products.filter(p=>p.id!==id);state.memoIds=state.memoIds.filter(x=>x!==id);state.checkedIds=state.checkedIds.filter(x=>x!==id);save();renderAll();$('productDialog').close();toast('試験商品を削除しました。');
+    });
+  }
+
+  // File features are deliberately limited to the Ver.1.00 trial schema.
+  // Older PriceLog backup formats are rejected, never imported silently.
+  const BACKUP_FORMAT='PriceLog.v100.trial.backup';
+  const SHARE_FORMAT='PriceLog.v100.trial.share';
+  const day=()=>new Date().toISOString().slice(0,10);
+  function downloadJson(name,value){
+    const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');link.href=url;link.download=name;
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }
+  function exportTrialBackup(){
+    downloadJson(`PriceLog-v100-test-backup-${day()}.json`,{format:BACKUP_FORMAT,version:1,exportedAt:now(),data:JSON.parse(JSON.stringify(state))});
+    toast('試験データを書き出しました。');
+  }
+  async function readTrialFile(input,format){
+    const file=input.files?.[0];if(!file)return null;
+    try{
+      if(file.size>5*1024*1024)throw Error('ファイルが大きすぎます。');
+      const data=JSON.parse(await file.text());
+      if(data?.format!==format||!data?.data)throw Error('Ver.1.00試験版用のファイルではありません。');
+      if(!Array.isArray(data.data.products))throw Error('商品データを確認できません。');
+      if(format===BACKUP_FORMAT&&!Array.isArray(data.data.labels))throw Error('ラベル情報を確認できません。');
+      if(format===SHARE_FORMAT&&!Array.isArray(data.data.labels))throw Error('共有ラベル情報を確認できません。');
+      return data;
+    }catch(error){toast(error.message||'ファイルを読み込めませんでした。');return null;}
+    finally{input.value='';}
+  }
+  function cloneProducts(list){
+    // Keep known fields only, to avoid injecting foreign app data into this trial schema.
+    const seen=new Set();const out=[];
+    for(const p of list){
+      if(!p||typeof p!=='object'||!p.id||!p.name||seen.has(String(p.id)))continue;
+      const id=String(p.id).slice(0,120);seen.add(id);
+      out.push({id,kind:p.kind==='type'?'type':'product',name:text(p.name).slice(0,80),info:text(p.info).slice(0,80),store:text(p.store).slice(0,60),amount:Number(p.amount)>0?Number(p.amount):1,unit:text(p.unit).slice(0,20)||'個',price:Number.isFinite(Number(p.price))?Number(p.price):0,salePrice:p.salePrice===''||p.salePrice==null?'':Number(p.salePrice),taxMode:p.taxMode==='ex'?'ex':'inc',tax:Number.isFinite(Number(p.tax))?Number(p.tax):8,labelId:text(p.labelId),updatedAt:text(p.updatedAt)||now()});
+    }
+    return out.slice(0,15000);
+  }
+  function cloneLabels(list){
+    const seen=new Set();const out=[];
+    for(const l of list){
+      if(!l||!l.id||!l.name)continue;
+      const id=text(l.id).slice(0,120);if(seen.has(id))continue;seen.add(id);
+      out.push({id,name:text(l.name).slice(0,32)});
+    }
+    return out.slice(0,40);
+  }
+  function importTrialBackup(snapshot){
+    askConfirm('バックアップの読み込み','現在のVer.1.00試験データを、選択したバックアップの内容で置き換えます。Ver.0.93には影響しません。よろしいですか？','読み込む',()=>{
+      const source=snapshot.data;
+      const products=cloneProducts(source.products),labels=cloneLabels(source.labels);
+      state={...seed(),...source,products,labels,memoIds:(source.memoIds||[]).filter(id=>products.some(p=>p.id===id)),checkedIds:(source.checkedIds||[]).filter(id=>products.some(p=>p.id===id)),compareRows:Array.isArray(source.compareRows)?source.compareRows:[],defaultKind:source.defaultKind==='type'?'type':'product',defaultPriceType:source.defaultPriceType==='ex'?'ex':'inc'};
+      save();renderAll();toast('試験データを読み込みました。');
+    });
+  }
+  function renderShareList(){
+    const q=$('shareSearch').value.trim().normalize('NFKC').toLowerCase();
+    const matches=state.products.filter(p=>[p.name,p.store,p.info].some(v=>text(v).normalize('NFKC').toLowerCase().includes(q)));
+    $('shareProductItems').innerHTML=matches.map(p=>`<label class="share-item"><input type="checkbox" data-share-id="${safe(p.id)}" ${selectedShareIds.has(p.id)?'checked':''}><span><b>${safe(p.name)}</b><small>${safe(p.store)}・${safe(p.info)}</small></span></label>`).join('')||'<p class="hint">該当する商品はありません。</p>';
+    $('shareCount').textContent=`${selectedShareIds.size}件選択`;
+  }
+  function shareTrialProducts(){
+    if(selectedShareIds.size===0){toast('共有する商品を選択してください。');return;}
+    const products=state.products.filter(p=>selectedShareIds.has(p.id));
+    const used=new Set(products.map(p=>p.labelId));
+    const labels=state.labels.filter(l=>used.has(l.id));
+    downloadJson(`PriceLog-v100-test-share-${day()}.json`,{format:SHARE_FORMAT,version:1,exportedAt:now(),data:{products,labels}});
+    $('shareDialog').close();toast(`${products.length}件の試験商品を書き出しました。`);
+  }
+  function mergeTrialShared(snapshot){
+    const incoming=cloneProducts(snapshot.data.products),incomingLabels=cloneLabels(snapshot.data.labels);
+    askConfirm('共有データを追加','選択したVer.1.00試験用の共有データを追加します。同じIDの商品は現在の内容を残します。よろしいですか？','追加する',()=>{
+      const knownIds=new Set(state.products.map(p=>p.id));
+      // Avoid label-ID conflicts, remap incoming labels with a new ID when needed.
+      const map=new Map();let addedLabels=0;
+      for(const l of incomingLabels){
+        const existing=state.labels.find(old=>old.name.normalize('NFKC').toLowerCase()===l.name.normalize('NFKC').toLowerCase());
+        if(existing){map.set(l.id,existing.id);continue;}
+        if(state.labels.length>=40)continue;
+        const newId=state.labels.some(old=>old.id===l.id)?makeId():l.id;
+        state.labels.push({id:newId,name:l.name});map.set(l.id,newId);addedLabels++;
+      }
+      let added=0;
+      for(const p of incoming){
+        if(knownIds.has(p.id))continue;
+        p.labelId=map.get(p.labelId)||'';
+        state.products.push(p);knownIds.add(p.id);added++;
+      }
+      save();renderAll();toast(`${added}件の商品、${addedLabels}件のラベルを追加しました。`);
     });
   }
 
@@ -227,13 +370,13 @@
     if(!pendingRegistration||email!==pendingRegistration.email||password!==pendingRegistration.password){authNotice('確認用のGmailアドレスまたはパスワードが一致しません。');return;}
     pendingRegistration=null;f.reset();$('registerForm').reset();authNotice('確認入力は一致しました。ただし、これは試験画面のためアカウントは作成されません。実際のメール送信やクラウド保存も行いません。');
   });
-  $('openSettings').addEventListener('click',()=>{$('settingsDialog').showModal();});
+  $('openSettings').addEventListener('click',()=>{renderSettings();$('settingsDialog').showModal();});
   $('openAdd').addEventListener('click',()=>openAdd());
   $('productForm').addEventListener('submit',submitProduct);
   $('removeItem').addEventListener('click',deleteItem);
   for(const id of ['itemPrice','itemSale','itemAmount','itemUnit','itemTaxMode','itemTax']) $(id).addEventListener('input',refreshCalc);
   document.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click',()=>$(btn.dataset.close).close()));
-  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog']) {
+  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog','labelManagerDialog','shareDialog']) {
     $(id).addEventListener('click',e=>{if(e.target===$(id))$(id).close();});
   }
   document.addEventListener('click',e=>{
@@ -261,10 +404,24 @@
   $('searchProducts').addEventListener('input',renderProducts);
   $('filterLabel').addEventListener('change',renderProducts);
   $('sortProducts').addEventListener('change',renderProducts);
-  $('defaultKind').addEventListener('change',e=>{state.defaultKind=e.target.value;save();toast('初期状態を保存しました。');});
+  $('saveSettings').addEventListener('click',saveSettings);
+  $('manageLabels').addEventListener('click',()=>{$('labelManagerDialog').showModal();});
+  $('exportBackup').addEventListener('click',exportTrialBackup);
+  $('importBackup').addEventListener('click',()=>$('backupFileInput').click());
+  $('backupFileInput').addEventListener('change',async()=>{const file=await readTrialFile($('backupFileInput'),BACKUP_FORMAT);if(file)importTrialBackup(file);});
+  $('shareProducts').addEventListener('click',()=>{selectedShareIds=new Set();$('shareSearch').value='';renderShareList();$('shareDialog').showModal();});
+  $('shareSearch').addEventListener('input',renderShareList);
+  $('shareAll').addEventListener('click',()=>{for(const p of state.products){const q=$('shareSearch').value.trim().normalize('NFKC').toLowerCase();if(!q||[p.name,p.info,p.store].some(v=>text(v).normalize('NFKC').toLowerCase().includes(q)))selectedShareIds.add(p.id);}renderShareList();});
+  $('shareNone').addEventListener('click',()=>{for(const el of $('shareProductItems').querySelectorAll('[data-share-id]'))selectedShareIds.delete(el.dataset.shareId);renderShareList();});
+  $('shareProductItems').addEventListener('change',e=>{const input=e.target.closest('[data-share-id]');if(!input)return;if(input.checked)selectedShareIds.add(input.dataset.shareId);else selectedShareIds.delete(input.dataset.shareId);renderShareList();});
+  $('shareExport').addEventListener('click',shareTrialProducts);
+  $('mergeSharedData').addEventListener('click',()=>$('sharedFileInput').click());
+  $('sharedFileInput').addEventListener('change',async()=>{const file=await readTrialFile($('sharedFileInput'),SHARE_FORMAT);if(file)mergeTrialShared(file);});
+
   $('addLabel').addEventListener('click',()=>{
     const input=$('newLabel'),name=input.value.trim();if(!name){input.focus();return;}
     if(state.labels.some(x=>x.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase())){toast('同じ名前のラベルが登録されています。');return;}
+    if(state.labels.length>=40){toast('ラベルは40種類まで登録できます。');return;}
     state.labels.push({id:makeId(),name});input.value='';save();renderAll();input.focus();
   });
   $('newLabel').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addLabel').click();}});
