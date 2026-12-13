@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; worker-src 'none'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
   <title>PriceLog Ver.1.00 試験画面</title>
-  <link rel="stylesheet" href="./v100.css">
-  <script src="./v100.js" defer></script>
+  <link rel="stylesheet" href="./v100.css?v=1.00.4">
+  <script src="./v100.js?v=1.00.4" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
@@ -84,15 +84,32 @@
           <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>商品や店舗を検索して価格を確認できます。</p></div></div>
           <div class="panel filters"><label class="sr-only" for="searchProducts">商品検索</label><input id="searchProducts" type="search" placeholder="商品名・店舗名で検索"><label class="sr-only" for="filterLabel">分類</label><select id="filterLabel"><option value="all">すべての分類</option></select><select id="sortProducts" aria-label="並べ替え"><option value="name">名前順</option><option value="recent">更新順</option><option value="price">価格が安い順</option></select></div>
           <div class="list-meta"><strong id="productSummary">商品一覧</strong><span id="productCount">0件</span></div>
-          <div id="productItems" class="item-stack"></div>
+          <div id="productScrollArea" class="product-scroll-area" tabindex="0" aria-label="商品一覧のスクロール領域"><div id="productItems" class="item-stack"></div></div>
         </section>
         <section id="pageCompare" class="page hidden">
           <div class="page-heading"><div><small>COMPARE</small><h1>売り場比較</h1><p>容量と価格から税込単価を比較します。</p></div></div>
-          <section class="panel compare-panel"><div class="panel-heading"><h2>比較する商品</h2><button id="addCompareRow" class="outline small">＋行を追加</button></div><div id="compareRows" class="compare-rows"></div><div class="compare-hint" id="compareResult">比較する商品を入力してください。</div></section>
+          <section class="panel compare-panel">
+            <div class="compare-common">
+              <label>比較する種類<input id="compareKind" data-suggest="name" autocomplete="off" placeholder="例：サラダ油"></label>
+              <label>店舗<input id="compareStore" data-suggest="store" autocomplete="off" placeholder="例：アオキ"></label>
+              <label>価格区分<select id="compareTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
+              <label>税率<select id="compareTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
+            </div>
+            <div class="panel-heading"><h2>本日の店頭価格</h2><button id="addCompareRow" class="outline small">＋比較商品</button></div>
+            <div id="compareRows" class="compare-rows"></div><div class="compare-hint" id="compareResult">容量と店頭価格を入力してください。</div>
+          </section>
         </section>
         <section id="pageMemo" class="page hidden">
           <div class="page-heading"><div><small>SHOPPING MEMO</small><h1>買い物メモ</h1><p>商品一覧から追加した商品を確認できます。</p></div></div>
-          <section class="panel"><div class="memo-total"><span>予定金額（税込）</span><strong id="memoTotal">0円</strong></div><div id="memoItems" class="item-stack"></div></section>
+          <section class="panel memo-panel">
+            <div class="memo-store-head"><h2>店舗別のメモ</h2><div class="memo-store-create"><input id="newMemoStore" data-suggest="store" maxlength="60" autocomplete="off" placeholder="店舗名を入力"><button id="addMemoStore" class="outline small" type="button">＋店舗</button></div></div>
+            <div id="memoStoreTabs" class="memo-store-tabs" role="tablist" aria-label="買い物メモの店舗"></div>
+            <div id="memoStoreBody" class="hidden"><div class="memo-active-head"><h3 id="memoStoreTitle"></h3><div><button id="renameMemoStore" class="outline small" type="button">名前変更</button><button id="deleteMemoStore" class="danger-outline small" type="button">店舗を削除</button></div></div>
+            <div class="memo-total"><span id="memoCount">未購入 0件</span><strong id="memoTotal">0円</strong></div>
+            <form id="memoAddForm" class="memo-add-form"><input id="memoAddName" data-suggest="memo" maxlength="100" autocomplete="off" placeholder="買う商品を入力・選択" aria-label="買う商品"><input id="memoAddPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="価格（任意）" aria-label="価格"><button class="primary" type="submit">追加</button></form>
+            <div id="memoItems" class="item-stack"></div></div>
+            <div id="memoNoStore" class="empty-state">店舗を追加すると、店舗ごとに買い物メモを管理できます。</div>
+          </section>
         </section>
       </main>
     </div>
@@ -107,7 +124,7 @@
         <section class="setting-section"><h3>ヘルプ</h3><a href="./guide.html" class="outline full link-button" target="_blank" rel="noopener">はじめに・使い方</a></section>
         <section class="setting-section"><h3>消費税</h3><div class="setting-grid-two"><label>標準税率<span class="percentage-input"><input id="standardTax" type="number" inputmode="decimal" min="0" max="100" step="any" value="10"><span>%</span></span></label><label>軽減税率<span class="percentage-input"><input id="reducedTax" type="number" inputmode="decimal" min="0" max="100" step="any" value="8"><span>%</span></span></label></div></section>
         <section class="setting-section"><h3>価格入力</h3><label>初期状態<select id="defaultPriceType"><option value="inc">税込</option><option value="ex">税抜</option></select></label></section>
-        <section class="setting-section"><h3>商品登録</h3><label>初期状態<select id="defaultKind"><option value="product">商品名</option><option value="type">種類比較</option></select></label></section>
+        <section class="setting-section"><h3>商品登録</h3><label>初期状態<select id="defaultKind"><option value="single">個別登録</option><option value="bulk">一括登録</option></select></label></section>
         <section class="setting-section"><h3>商品ラベル</h3><button id="manageLabels" class="outline full" type="button">ラベル管理（追加・変更・並び替え）</button></section>
         <section class="setting-section"><h3>データ管理</h3>
           <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button></div>
@@ -143,23 +160,36 @@
     </div>
   </dialog>
 
-  <dialog id="productDialog" class="modal" aria-labelledby="productHeading"><form id="productForm" class="modal-shell" novalidate>
+  <dialog id="productDialog" class="modal product-modal" aria-labelledby="productHeading"><form id="productForm" class="modal-shell" novalidate>
     <div class="modal-head"><h2 id="productHeading">商品登録</h2><button type="button" class="icon-button" data-close="productDialog" aria-label="閉じる">×</button></div>
-    <div class="modal-body"><input id="editId" type="hidden"><div class="field-grid">
-      <label>登録方法<select id="itemKind"><option value="product">商品名</option><option value="type">種類比較</option></select></label>
-      <label>ラベル<select id="itemLabel"><option value="">未分類</option></select></label>
-      <label class="full-row">商品名<input id="itemName" required maxlength="80" placeholder="商品名"></label>
-      <label class="full-row">商品情報<input id="itemInfo" maxlength="80" placeholder="メーカー・内容など（任意）"></label>
-      <label class="full-row">店舗<input id="itemStore" required maxlength="60" placeholder="店舗名"></label>
-      <label>内容量<input id="itemAmount" type="number" inputmode="decimal" min="0.001" step="any" required placeholder="内容量"></label>
-      <label>単位<select id="itemUnit"><option value="個">個</option><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="L">L</option><option value="枚">枚</option><option value="本">本</option><option value="袋">袋</option><option value="箱">箱</option></select></label>
-      <label>通常価格（円）<input id="itemPrice" type="number" inputmode="decimal" min="0" step="any" required placeholder="通常価格"></label>
-      <label>安売価格（任意）<input id="itemSale" type="number" inputmode="decimal" min="0" step="any" placeholder="安売価格"></label>
-      <label>価格の税区分<select id="itemTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
-      <label>税率<select id="itemTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
-    </div><p id="productCalculated" class="calc-result">内容量・通常価格を入力してください。</p><p id="productError" class="error hidden" role="alert"></p></div>
-    <div class="modal-foot"><button id="removeItem" class="danger-outline hidden" type="button">削除</button><button class="outline" type="button" data-close="productDialog">キャンセル</button><button class="primary" type="submit">保存</button></div>
+    <div class="registration-tabs" role="tablist" aria-label="商品登録の方法"><button id="tabSingle" class="registration-tab active" type="button" data-register-mode="single">個別登録</button><button id="tabBulk" class="registration-tab" type="button" data-register-mode="bulk">一括登録</button></div>
+    <div class="modal-body"><input id="editId" type="hidden">
+      <div id="singleFields" class="field-grid">
+        <label class="full-row">種類<input id="itemName" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油"></label>
+        <label class="full-row">メーカー・商品名（任意）<input id="itemInfo" data-suggest="info" autocomplete="off" maxlength="80" placeholder="例：日清キャノーラ油"></label>
+        <label>内容量<input id="itemAmount" type="number" min="0.001" step="any" inputmode="decimal" placeholder="例：900"></label>
+        <label>単位<select id="itemUnit"><option value="個">個</option><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="L">L</option><option value="枚">枚</option><option value="本">本</option><option value="袋">袋</option><option value="箱">箱</option></select></label>
+        <label class="full-row">店舗<input id="itemStore" data-suggest="store" autocomplete="off" maxlength="60" placeholder="例：アオキ"></label>
+        <label class="full-row">通常価格（円）<input id="itemPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="例：548"></label>
+        <label class="full-row">特売情報（任意）<textarea id="itemSpecial" data-suggest="special" maxlength="240" rows="2" placeholder="例：本日限り498円、2個で900円"></textarea></label>
+        <label>価格区分<select id="itemTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
+        <label>税率<select id="itemTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
+        <label class="full-row">ラベル<select id="itemLabel"><option value="">未分類</option></select></label>
+      </div>
+      <div id="bulkFields" class="hidden">
+        <div class="bulk-common">
+          <label>店舗（共通）<input id="bulkStore" data-suggest="store" autocomplete="off" maxlength="60" placeholder="例：アオキ"></label>
+          <label>価格区分（共通）<select id="bulkTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
+          <label>税率（共通）<select id="bulkTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
+        </div>
+        <div id="bulkRows" class="bulk-registration-rows"></div>
+        <button id="addBulkRow" class="outline full" type="button">＋商品を追加</button>
+      </div>
+      <p id="productCalculated" class="calc-result">種類・内容量・通常価格を入力してください。</p><p id="productError" class="error hidden" role="alert"></p>
+    </div>
+    <div class="modal-foot"><button id="removeItem" class="danger-outline hidden" type="button">削除</button><button class="outline" type="button" data-close="productDialog">キャンセル</button><button id="saveProductBtn" class="primary" type="submit">保存</button></div>
   </form></dialog>
+  <div id="suggestMenu" class="suggest-menu hidden" role="listbox" aria-label="登録済みの候補"></div>
 
   <dialog id="confirmDeleteDialog" class="modal confirm-modal" aria-labelledby="confirmHeading"><div class="modal-shell"><div class="modal-head"><h2 id="confirmHeading">削除の確認</h2><button type="button" class="icon-button" data-close="confirmDeleteDialog" aria-label="閉じる">×</button></div><div class="modal-body"><p id="confirmDeleteText">表示中の商品情報を全て削除します。この操作は元に戻せません。削除してもよろしいですか？</p></div><div class="modal-foot"><button class="outline" data-close="confirmDeleteDialog" type="button">キャンセル</button><button id="confirmDelete" class="danger" type="button">削除する</button></div></div></dialog>
   <div id="toast" class="toast hidden" role="status"></div>
