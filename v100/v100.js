@@ -185,10 +185,18 @@
     const el=$('syncStatus');if(!el)return;
     el.classList.toggle('sync-warning',cloudConflict || !!cloudAlert || !!storageError);
     if(storageError){el.textContent=storageError;return;}
-    if(currentMode==='cloud')el.textContent=cloudConflict?'同期競合：他の端末が更新しています。アカウントから解決してください。':
-      cloudAlert?'未同期：'+cloudAlert:cloudDirty?'端末に保存済み・クラウド同期待ち':
-      `クラウド保存済み（${scope.type==='group'?'家族共有':'自分だけ'}）`;
-    else el.textContent='端末内に保存（クラウド共有なし）';
+    if(currentMode==='cloud'){
+      if(cloudConflict)el.textContent='同期競合：他の端末が更新しています。アカウントから解決してください。';
+      else if(cloudAlert)el.textContent='未同期：'+cloudAlert;
+      else if(cloudDirty)el.textContent='端末に保存済み・クラウド同期待ち';
+      else{
+        // 「（」から2行目にする。共有先を示す括弧内は途中で改行しない。
+        const locationLabel=document.createElement('span');
+        locationLabel.className='sync-status-scope';
+        locationLabel.textContent=`（${scope.type==='group'?'家族共有':'自分だけ'}）`;
+        el.replaceChildren(document.createTextNode('クラウド保存済み'),locationLabel);
+      }
+    }else el.textContent='端末内に保存（クラウド共有なし）';
   }
   function showSaveError(error){cloudAlert=error?.message||'ネットワーク接続を確認してください。';updateScopeStatus();}
   function scheduleCloudSave(){

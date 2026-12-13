@@ -326,6 +326,7 @@ button.outline:hover,.choice-button:hover{background:#e9f3ec;border-color:#5b996
 }
 /* Ver.1.00: persistent storage + account management */
 .sync-status{font-size:11px;line-height:1.35;font-weight:600;color:#275d38;max-width:165px;text-align:right;padding:4px 7px;background:#edf8ef;border:1px solid #a8ceb1;border-radius:8px;white-space:normal;}
+.sync-status-scope{display:block;white-space:nowrap}
 .sync-status.sync-warning{background:#fff2d9;color:#874315;border-color:#d99b54;}
 .account-status{padding:12px 14px;border-radius:10px;border:1px solid #a4c7ae;background:#f1f8f2;font-size:13px;font-weight:700;color:#29593d;overflow-wrap:anywhere;margin-bottom:14px;}
 .cloud-scope-list{display:grid;gap:9px}
