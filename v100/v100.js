@@ -421,9 +421,12 @@
       return a.store.localeCompare(b.store,'ja')||a.info.localeCompare(b.info,'ja');
     });
     const priced=ordered.filter(x=>actualPrice(x)!==null);
+    // 展開前は「最も安い価格の登録行」を代表として、名称・容量・税込価格・単価を統一表示する。
+    // メーカー・商品名（info）は店舗・規格別なので、他店の情報と混在させない。
     const best=priced.slice().sort((a,b)=>(actualPrice(a)??Infinity)-(actualPrice(b)??Infinity))[0];
-    const capacities=[...new Set(rows.map(x=>`${x.amount}${x.unit}`))];
-    const size=capacities.length===1?capacities[0]:`${capacities.length}規格`;
+    const preview=best||ordered[0];
+    const previewSize=`${yen(preview.amount)}${preview.unit}`;
+    const previewInfo=normalize(preview.info)===normalize(p.name)?'':preview.info;
     const rowsHtml=ordered.map(row=>{
       const price=actualPrice(row);
       const special=row.special?`<span class="v093-row-special">${html(row.special)}</span>`:'';
@@ -444,13 +447,13 @@
     }).join('');
     return `<details class="v093-product-card" data-product-name="${html(p.name)}">
       <summary class="v093-product-summary">
-        <span class="v093-summary-main"><b class="v093-product-name">${html(p.name)}</b>
-          <small class="v093-product-size">${html(size)}</small>
-          ${p.labelId?`<span class="v093-label-chip">${html(categoryName(p))}</span>`:''}
+        <span class="v093-summary-main">
+          <span class="v093-name-line"><b class="v093-product-name">${html(p.name)}</b>${previewInfo?`<span class="v093-product-info">${html(previewInfo)}</span>`:''}</span>
+          <span class="v093-summary-meta"><span class="v093-label-chip">${html(categoryName(preview))}</span><small class="v093-product-size">${html(previewSize)}</small></span>
         </span>
         <span class="v093-best-wrap">
-          ${best?`<span class="v093-low-badge">最安</span><span class="v093-best-store">${html(best.store||'店舗未入力')}</span><strong class="v093-best-price">${yen(actualPrice(best))}円</strong>`:
-            '<span class="v093-best-price v093-no-price">価格未登録</span>'}
+          ${best?`<strong class="v093-best-price">${yen(actualPrice(best))}円</strong><small class="v093-best-unit">${html(unitPrice(best))}</small>`:
+            '<span class="v093-best-price v093-no-price">価格未登録</span><small class="v093-best-unit">単価未登録</small>'}
         </span><span class="v093-chevron" aria-hidden="true">›</span>
       </summary>
       <div class="v093-product-detail"><div class="v093-detail-head">店舗別の価格・容量・単価（${rows.length}件）</div>${rowsHtml}</div>
