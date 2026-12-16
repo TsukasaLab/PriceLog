@@ -1,7 +1,7 @@
 /* Ver.1.00 scoped PWA cache: never touch /PriceLog/ (the operational v0.93). */
 const VERSION = 'pricelog-v100-summary-20261216-18';
-const ASSETS = ['./','./index.html','./v100.css?v=1.00.18','./cloud-v100.js?v=1.00.18',
-  './v100.js?v=1.00.18','./guide.html','./manifest.webmanifest','./icon-pricelog-v093.png','./icon-512.png'];
+const ASSETS = ['./','./index.html','./v100.css?v=1.00.19','./cloud-v100.js?v=1.00.19',
+  './v100.js?v=1.00.19','./guide.html','./manifest.webmanifest','./icon-pricelog-v093.png','./icon-512.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
 });

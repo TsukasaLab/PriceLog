@@ -475,3 +475,70 @@ button.outline:hover,.choice-button:hover{background:#e9f3ec;border-color:#5b996
   #pageProducts .v093-best-price{font-size:12px}
   #pageProducts .v093-best-unit{font-size:9px}
 }
+
+/* Ver.1.00: 種類全体／メーカー別比較と、商品単位の編集・履歴。
+   商品一覧の範囲内でのみ適用。ヘッダー・ナビゲーション等には触れない。 */
+#pageProducts .v093-product-summary{grid-template-columns:minmax(0,1fr) minmax(0,58%) 12px;gap:7px;min-height:58px;padding:6px 8px}
+#pageProducts .v093-summary-main{align-items:flex-start;justify-content:center;gap:3px}
+#pageProducts .v093-name-line{display:block;line-height:1.4}
+#pageProducts .v093-product-name{font-size:14px;font-weight:800}
+#pageProducts .v093-product-info{margin-left:5px;font-size:12px}
+#pageProducts .v093-summary-meta{display:flex;gap:3px}
+#pageProducts .v093-best-wrap{max-width:none;min-width:0;align-items:stretch;gap:4px}
+#pageProducts .v100-preview-line{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:1px 6px;align-items:center}
+#pageProducts .v100-preview-line+.v100-preview-line{padding-top:4px;border-top:1px dotted #d2ded4}
+#pageProducts .v100-preview-product{display:none}
+#pageProducts .v100-preview-size{grid-column:1;grid-row:1;font-size:11px;color:#526d59;white-space:nowrap}
+#pageProducts .v100-preview-store{grid-column:1;grid-row:2;font-size:11px;color:#486a50;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#pageProducts .v100-preview-line .v093-best-price{grid-column:2;grid-row:1;font-size:14px;white-space:nowrap;text-align:right}
+#pageProducts .v100-preview-line .v093-best-unit{grid-column:2;grid-row:2;font-size:10px;white-space:nowrap;text-align:right}
+#pageProducts .v100-mixed-note{font-size:9px;line-height:1.25;color:#76683c;overflow-wrap:anywhere}
+#pageProducts .v100-comparison-bar{padding:9px 10px;border-bottom:1px solid #dae6dd;background:#f2f8f3;display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
+#pageProducts .v100-filter-label{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:#46654d;min-width:0}
+#pageProducts .v100-filter-label select{font-size:12px;height:34px;border:1px solid #b8d0bf;border-radius:7px;padding:3px 9px;min-width:0;max-width:220px;background:white;color:#253f2a}
+#pageProducts .v100-filter-single{font-size:11px;color:#5b6e5f}
+#pageProducts .v100-type-low{flex:1 0 100%;font-size:11px;color:#325d3b;line-height:1.45;overflow-wrap:anywhere}
+#pageProducts .v100-manufacturer{padding:0;background:white}
+#pageProducts .v100-manufacturer+.v100-manufacturer{border-top:3px solid #e8efe8}
+#pageProducts .v100-manufacturer-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 9px 6px;background:#fafcf9;border-bottom:1px solid #e4ece4}
+#pageProducts .v100-manufacturer-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+#pageProducts .v100-manufacturer-title>b{font-size:12px;color:#264d32;overflow-wrap:anywhere}
+#pageProducts .v100-manufacturer-title>small{font-size:10px;color:#597461;line-height:1.35;overflow-wrap:anywhere}
+#pageProducts .v100-product-actions{display:flex;gap:4px}
+#pageProducts .v100-product-actions button{border:1px solid #acc4b1;background:#fff;border-radius:6px;padding:5px 9px;min-height:30px;font-size:11px;font-weight:700;white-space:nowrap;color:#29553a}
+#pageProducts .v093-store-row{grid-template-columns:minmax(0,1fr) minmax(75px,auto) auto;gap:6px;padding:7px 9px}
+#pageProducts .v093-store-value strong{font-size:12px}
+#pageProducts .v093-store-actions button{min-height:30px;white-space:nowrap}
+#pageProducts .v100-more-stores>summary{cursor:pointer;list-style:none;color:#315c3b;background:#f8fbf8;border-top:1px solid #e2eee5;padding:7px 10px;font-size:11px;font-weight:700}
+#pageProducts .v100-more-stores>summary::-webkit-details-marker{display:none}
+#pageProducts .v100-more-stores>summary::before{content:'＋';margin-right:5px}
+#pageProducts .v100-more-stores[open]>summary::before{content:'−'}
+@media(max-width:600px){
+  #pageProducts .v093-product-summary{grid-template-columns:minmax(0,1fr) minmax(0,60%) 11px;min-height:62px;gap:5px}
+  #pageProducts .v093-product-name{font-size:13px}
+  #pageProducts .v093-product-info{font-size:11px}
+  #pageProducts .v100-preview-line .v093-best-price{font-size:13px}
+  #pageProducts .v093-store-row{grid-template-columns:minmax(0,1fr) auto;gap:2px 6px}
+  #pageProducts .v093-store-actions{grid-column:1/-1;display:flex;justify-content:flex-end}
+}
+@media(max-width:370px){
+  #pageProducts .v093-product-summary{grid-template-columns:minmax(0,1fr) minmax(0,60%) 10px;gap:3px;padding:5px 6px}
+  #pageProducts .v100-preview-size,#pageProducts .v100-preview-store{font-size:10px}
+  #pageProducts .v100-preview-line .v093-best-price{font-size:12px}
+  #pageProducts .v100-preview-line .v093-best-unit{font-size:9px}
+  #pageProducts .v100-manufacturer-head{gap:4px;padding:7px}
+  #pageProducts .v100-product-actions button{padding:4px 6px}
+}
+/* 商品単位の編集ウィンドウ（既存の商品登録画面やアプリ全体への変更なし）。 */
+.v100-group-edit-dialog .modal-shell{width:min(760px,calc(100vw - 20px));max-height:90vh}
+.v100-group-edit-dialog .modal-body{max-height:65vh;overflow-y:auto}
+.v100-group-edit-common,.v100-group-edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.v100-group-edit-common label,.v100-group-edit-fields label{font-size:11px;font-weight:650;display:flex;flex-direction:column;gap:4px;min-width:0}
+.v100-group-edit-common input,.v100-group-edit-common select,.v100-group-edit-fields input,.v100-group-edit-fields select{width:100%;min-width:0;height:36px;border:1px solid #b9c9ba;border-radius:7px;padding:5px 8px;font-size:14px;background:white;color:#283c2e}
+.v100-group-edit-list-head{display:flex;justify-content:space-between;align-items:center;gap:7px;margin:15px 0 7px}
+.v100-group-edit-list-head h3{font-size:14px;margin:0}
+.v100-group-edit-rows{display:grid;gap:8px}
+.v100-group-edit-row{border:1px solid #d3dfd6;background:#f9fcf9;border-radius:9px;padding:9px}
+.v100-group-edit-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:12px}
+.v100-group-edit-special{grid-column:1/-1}
+@media(max-width:460px){.v100-group-edit-dialog .modal-shell{width:calc(100vw - 16px)}.v100-group-edit-dialog .modal-body{padding:12px}.v100-group-edit-fields{gap:6px}}

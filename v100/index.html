@@ -9,9 +9,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://icgwnxppibsbiciuyvjg.supabase.co https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
   <title>PriceLog Ver.1.00</title>
-  <link rel="stylesheet" href="./v100.css?v=1.00.18">
-  <script src="./cloud-v100.js?v=1.00.18" defer></script>
-  <script src="./v100.js?v=1.00.18" defer></script>
+  <link rel="stylesheet" href="./v100.css?v=1.00.19">
+  <script src="./cloud-v100.js?v=1.00.19" defer></script>
+  <script src="./v100.js?v=1.00.19" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
@@ -85,7 +85,7 @@
         </section>
         <section id="pageProducts" class="page hidden">
           <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>種類ごとにまとめ、店舗・内容量別の価格を確認できます。</p></div></div>
-          <div class="panel filters"><label class="sr-only" for="searchProducts">商品検索</label><input id="searchProducts" type="search" placeholder="商品名・よみがな・店舗名で検索"><label class="sr-only" for="filterLabel">分類</label><select id="filterLabel"><option value="all">すべての分類</option></select><select id="sortProducts" aria-label="並べ替え"><option value="name">五十音順</option><option value="recent">更新順</option><option value="price">価格が安い順</option></select></div>
+          <div class="panel filters"><label class="sr-only" for="searchProducts">商品検索</label><input id="searchProducts" type="search" placeholder="商品名・よみがな・店舗名で検索"><label class="sr-only" for="filterLabel">分類</label><select id="filterLabel"><option value="all">すべての分類</option></select><select id="sortProducts" aria-label="並べ替え"><option value="name">五十音順</option><option value="recent">更新順</option><option value="price">単価が安い順</option></select></div>
           <div class="list-meta"><strong id="productSummary">商品一覧</strong><span id="productCount">0件</span></div>
           <div id="productScrollArea" class="product-scroll-area" tabindex="0" aria-label="商品一覧のスクロール領域"><div id="productItems" class="item-stack"></div></div>
         </section>
@@ -165,6 +165,21 @@
     <div class="modal-foot"><button class="outline" data-close="accountDialog" type="button">閉じる</button></div>
   </div></dialog>
 
+  <dialog id="groupEditDialog" class="modal v100-group-edit-dialog" aria-labelledby="groupEditHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="groupEditHeading">商品編集</h2><button type="button" class="icon-button" data-close="groupEditDialog" aria-label="閉じる">×</button></div>
+      <form id="groupEditForm"><div class="modal-body">
+        <div class="v100-group-edit-common">
+          <label>種類<input id="groupEditName" maxlength="80" required></label>
+          <label>よみがな<input id="groupEditReading" maxlength="80"></label>
+          <label>メーカー・商品名（任意）<input id="groupEditInfo" maxlength="80"></label>
+          <label>ラベル<select id="groupEditLabel"></select></label>
+        </div>
+        <div class="v100-group-edit-list-head"><h3>店舗ごとの価格・容量</h3><button id="addGroupStore" type="button" class="outline small">＋ 店舗を追加</button></div>
+        <div id="groupStoreRows" class="v100-group-edit-rows"></div>
+        <p id="groupEditError" class="notice hidden" role="alert"></p>
+      </div><div class="modal-foot"><button type="button" class="outline" data-close="groupEditDialog">キャンセル</button><button class="primary" type="submit">変更を保存</button></div></form>
+    </div>
+  </dialog>
   <dialog id="historyDialog" class="modal" aria-labelledby="historyHeading"><div class="modal-shell"><div class="modal-head"><h2 id="historyHeading">価格変更履歴</h2><button class="icon-button" type="button" data-close="historyDialog" aria-label="閉じる">×</button></div><div class="modal-body"><div id="historyContent" class="history-items"></div></div><div class="modal-foot"><button class="outline" type="button" data-close="historyDialog">閉じる</button></div></div></dialog>
   <dialog id="labelManagerDialog" class="modal" aria-labelledby="labelManagerHeading">
     <div class="modal-shell"><div class="modal-head"><h2 id="labelManagerHeading">ラベル管理</h2><button class="icon-button" data-close="labelManagerDialog" aria-label="閉じる" type="button">×</button></div>

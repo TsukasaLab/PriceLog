@@ -406,57 +406,107 @@
     }
     return [...groups.values()];
   }
-  // Ver.0.93 の商品一覧と同じ「細い見出し行 → タップして店舗内訳を開く」構造。
-  // v1.00 のデータモデル、商品編集、履歴、買い物メモは変更しない。
-  function kindGroupCard(rows, sort='name'){
-    const p=rows[0];
-    const ordered=rows.slice().sort((a,b)=>{
-      if(sort==='recent')return (Date.parse(b.updatedAt)||0)-(Date.parse(a.updatedAt)||0);
-      const aa=unitBasis(a.amount,a.unit),bb=unitBasis(b.amount,b.unit);
-      if(aa?.key===bb?.key&&aa?.quantity>0&&bb?.quantity>0){
-        const aRate=(actualPrice(a)??Infinity)/aa.quantity;
-        const bRate=(actualPrice(b)??Infinity)/bb.quantity;
-        if(aRate!==bRate)return aRate-bRate;
-      }
-      return a.store.localeCompare(b.store,'ja')||a.info.localeCompare(b.info,'ja');
-    });
-    const priced=ordered.filter(x=>actualPrice(x)!==null);
-    // 展開前は「最も安い価格の登録行」を代表として、名称・容量・税込価格・単価を統一表示する。
-    // メーカー・商品名（info）は店舗・規格別なので、他店の情報と混在させない。
-    const best=priced.slice().sort((a,b)=>(actualPrice(a)??Infinity)-(actualPrice(b)??Infinity))[0];
-    const preview=best||ordered[0];
-    const previewSize=`${yen(preview.amount)}${preview.unit}`;
-    const previewInfo=normalize(preview.info)===normalize(p.name)?'':preview.info;
-    const rowsHtml=ordered.map(row=>{
-      const price=actualPrice(row);
-      const special=row.special?`<span class="v093-row-special">${html(row.special)}</span>`:'';
-      return `<div class="v093-store-row" data-product-row-id="${html(row.id)}">
-        <div class="v093-store-main">
-          <b>${html(row.store||'店舗未入力')}</b>
-          ${row.info?`<span class="v093-store-info">${html(row.info)}</span>`:''}
-          <span class="v093-store-size">${html(yen(row.amount))}${html(row.unit)}</span>
-          ${special}
-        </div>
-        <div class="v093-store-value"><strong>${price===null?'未登録':yen(price)+'円'}</strong><small>${html(unitPrice(row))}</small></div>
-        <div class="v093-store-actions">
-          <button type="button" data-memo="${html(row.id)}">メモ</button>
-          <button type="button" data-edit="${html(row.id)}">編集</button>
-          <button type="button" data-history="${html(row.id)}">履歴</button>
-        </div>
-      </div>`;
-    }).join('');
-    return `<details class="v093-product-card" data-product-name="${html(p.name)}">
+  // Ver.1.00: 種類 → メーカー・商品名 → 店舗別の価格記録。データ形式は変更しない。
+  // 最安は「税込価格 / 換算済み数量」で判定し、互換性のない単位は混ぜない。
+  const listFilterByKind=new Map();
+  const expandedKindNames=new Set();
+  const productIdentity=p=>`${normalize(p.name)}\u0000${normalize(p.info)}`;
+  function manufacturerGroups(rows){
+    const groups=new Map();
+    for(const p of rows){const key=normalize(p.info);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);}
+    return [...groups.entries()].map(([key,records])=>({key,records,info:records[0].info})).sort((a,b)=>compareJapanese(a.info||'〜未指定',b.info||'〜未指定'));
+  }
+  function unitCandidates(rows){
+    const units=new Map();
+    for(const row of rows){
+      const base=unitBasis(row.amount,row.unit),price=actualPrice(row);
+      if(!base||price===null)continue;
+      const rate=price/base.quantity;
+      const previous=units.get(base.key);
+      if(!previous||rate<previous.rate||(rate===previous.rate&&price<previous.price))
+        units.set(base.key,{row,base,rate,price});
+    }
+    return [...units.values()].sort((a,b)=>compareJapanese(a.base.key,b.base.key));
+  }
+  function compareStoreByUnit(a,b){
+    const aa=unitBasis(a.amount,a.unit),bb=unitBasis(b.amount,b.unit);
+    if((aa?.key||'')!==(bb?.key||''))return compareJapanese(aa?.key||'',bb?.key||'');
+    const ar=aa&&actualPrice(a)!==null?actualPrice(a)/aa.quantity:Infinity;
+    const br=bb&&actualPrice(b)!==null?actualPrice(b)/bb.quantity:Infinity;
+    return ar-br || compareJapanese(a.store,b.store) || (a.amount-b.amount);
+  }
+  function previewUnitRow(item,showProduct=true){
+    const p=item.row;
+    return `<span class="v100-preview-line">
+      <span class="v100-preview-product">${showProduct&&p.info?html(p.info):''}</span>
+      <span class="v100-preview-size">${html(yen(p.amount))}${html(p.unit)}</span>
+      <span class="v100-preview-store" title="${html(p.store)}">${html(p.store||'店舗未入力')}</span>
+      <strong class="v093-best-price">${yen(item.price)}円</strong>
+      <small class="v093-best-unit">${html(unitPrice(p))}</small>
+    </span>`;
+  }
+  function listingStoreRow(row){
+    const price=actualPrice(row);
+    return `<div class="v093-store-row" data-product-row-id="${html(row.id)}">
+      <div class="v093-store-main"><b>${html(row.store||'店舗未入力')}</b>
+        <span class="v093-store-size">${html(yen(row.amount))}${html(row.unit)}</span>
+        ${row.special?`<span class="v093-row-special">${html(row.special)}</span>`:''}
+      </div>
+      <div class="v093-store-value"><strong>${price===null?'未登録':yen(price)+'円'}</strong>
+        <small>${html(unitPrice(row))}</small></div>
+      <div class="v093-store-actions"><button type="button" data-memo="${html(row.id)}">メモに追加</button></div>
+    </div>`;
+  }
+  function manufacturerSection(group){
+    const {records,info}=group,ordered=records.slice().sort(compareStoreByUnit),unitBest=unitCandidates(records);
+    const first=unitBest[0]?.row||ordered[0];
+    const firstKey=first?.id;
+    const others=ordered.filter(r=>r.id!==firstKey);
+    const leading=first?listingStoreRow(first):'';
+    const extra=others.length?`<details class="v100-more-stores"><summary>その他${others.length}件の店舗・容量を表示</summary>${others.map(listingStoreRow).join('')}</details>`:'';
+    const bestLine=unitBest.length?unitBest.map(item=>`<span>${html(unitPrice(item.row))}（${html(item.row.store)}）</span>`).join(' ／ '):'単価未登録';
+    return `<section class="v100-manufacturer" data-manufacturer-key="${html(group.key)}">
+      <div class="v100-manufacturer-head"><div class="v100-manufacturer-title">
+        <b>${html(info||'メーカー・商品名未指定')}</b><small>この商品の最安単価：${bestLine}</small>
+      </div><div class="v100-product-actions">
+        <button type="button" data-edit-group="${html(records[0].id)}" aria-label="${html(info||records[0].name)}を編集">編集</button>
+        <button type="button" data-history-group="${html(records[0].id)}" aria-label="${html(info||records[0].name)}の価格履歴">履歴</button>
+      </div></div>
+      <div class="v100-store-list">${leading}${extra}</div>
+    </section>`;
+  }
+  function kindGroupCard(rows){
+    const p=rows[0],kindKey=normalize(p.name),options=manufacturerGroups(rows),
+      selected=options.some(o=>o.key===listFilterByKind.get(kindKey))?listFilterByKind.get(kindKey):'__all__';
+    const filtered=selected==='__all__'?rows:rows.filter(r=>normalize(r.info)===selected);
+    const bestForUnit=unitCandidates(filtered);
+    const collapsedBest=unitCandidates(rows);
+    const preview=collapsedBest[0]?.row||rows[0];
+    const chips=[...new Set(rows.map(r=>categoryName(r)))];
+    const title=html(p.name),previewName=preview.info&&normalize(preview.info)!==normalize(p.name)?html(preview.info):'';
+    const summary=collapsedBest.length?collapsedBest.map(item=>previewUnitRow(item,false)).join(''):
+      `<span class="v100-preview-line"><span class="v100-preview-size">${html(yen(preview.amount))}${html(preview.unit)}</span><small>価格・単価未登録</small></span>`;
+    const notice=collapsedBest.length>1?'<small class="v100-mixed-note">比較できない単位は、それぞれの最安を表示</small>':'';
+    const filterUI=options.length>1?`<label class="v100-filter-label">比較対象
+      <select data-kind-filter="${title}" aria-label="${title}の比較対象">
+        <option value="__all__" ${selected==='__all__'?'selected':''}>種類全体（全メーカー）</option>
+        ${options.map(g=>`<option value="${html(g.key)}" ${selected===g.key?'selected':''}>${html(g.info||'メーカー・商品名未指定')}</option>`).join('')}
+      </select></label>`:'<span class="v100-filter-single">同じ商品を店舗・容量別に比較</span>';
+    const activeItems=manufacturerGroups(filtered);
+    const activeBest=unitCandidates(filtered);
+    const unitMessage=activeBest.length?activeBest.map(item=>`${html(unitPrice(item.row))}（${html(item.row.store||'店舗未入力')}）`).join(' ／ '):'価格未登録';
+    return `<details class="v093-product-card" data-kind-key="${html(kindKey)}" ${expandedKindNames.has(kindKey)?'open':''}>
       <summary class="v093-product-summary">
-        <span class="v093-summary-main">
-          <span class="v093-name-line"><b class="v093-product-name">${html(p.name)}</b>${previewInfo?`<span class="v093-product-info">${html(previewInfo)}</span>`:''}</span>
-          <span class="v093-summary-meta"><span class="v093-label-chip">${html(categoryName(preview))}</span><small class="v093-product-size">${html(previewSize)}</small></span>
-        </span>
-        <span class="v093-best-wrap">
-          ${best?`<strong class="v093-best-price">${yen(actualPrice(best))}円</strong><small class="v093-best-unit">${html(unitPrice(best))}</small>`:
-            '<span class="v093-best-price v093-no-price">価格未登録</span><small class="v093-best-unit">単価未登録</small>'}
-        </span><span class="v093-chevron" aria-hidden="true">›</span>
+        <span class="v093-summary-main"><span class="v093-name-line"><b class="v093-product-name">${title}</b>${previewName?`<span class="v093-product-info">${previewName}</span>`:''}</span>
+          <span class="v093-summary-meta">${chips.map(x=>`<span class="v093-label-chip">${html(x)}</span>`).join('')}</span>${notice}</span>
+        <span class="v093-best-wrap">${summary}</span><span class="v093-chevron" aria-hidden="true">›</span>
       </summary>
-      <div class="v093-product-detail"><div class="v093-detail-head">店舗別の価格・容量・単価（${rows.length}件）</div>${rowsHtml}</div>
+      <div class="v093-product-detail">
+        <div class="v100-comparison-bar">${filterUI}
+          <div class="v100-type-low">${selected==='__all__'?'種類全体':'選択した商品'}の最安単価：${unitMessage}</div>
+        </div>
+        ${activeItems.map(manufacturerSection).join('')}
+      </div>
     </details>`;
   }
   function v093KanaGroup(rows){
@@ -488,7 +538,7 @@
     const groups=kindsFromProducts(filtered),sort=$('sortProducts').value;
     groups.sort((a,b)=>{
       if(sort==='recent')return Math.max(...b.map(x=>Date.parse(x.updatedAt)||0))-Math.max(...a.map(x=>Date.parse(x.updatedAt)||0));
-      if(sort==='price')return Math.min(...a.map(x=>actualPrice(x)??Infinity))-Math.min(...b.map(x=>actualPrice(x)??Infinity));
+      if(sort==='price'){const ar=Math.min(...unitCandidates(a).map(x=>x.rate)),br=Math.min(...unitCandidates(b).map(x=>x.rate));return ar-br || compareJapanese(groupReadingSortKey(a),groupReadingSortKey(b));}
       return compareJapanese(groupReadingSortKey(a),groupReadingSortKey(b)) || compareJapanese(a[0].name,b[0].name);
     });
     $('productCount').textContent=`${groups.length}種類・${filtered.length}件`;
@@ -499,7 +549,7 @@
       const kana=sort==='name'?v093KanaGroup(g):'';
       const heading=kana&&kana!==lastKana?`<div class="v093-kana-label">${html(kana)}</div>`:'';
       lastKana=kana;
-      return heading+kindGroupCard(g,sort);
+      return heading+kindGroupCard(g);
     }).join(''):'<div class="empty-state">該当する商品がありません。</div>';
   }
   function renderLabels(){
@@ -934,6 +984,86 @@
         groups.map(g=>`<div class="scope-option"><button type="button" class="outline full ${scope.type==='group'&&scope.id===g.id?'selected-scope':''}" data-scope="${html(g.id)}">${html(g.name)}（家族共有）</button><div class="scope-code">招待コード：<b>${html(g.invite_code)}</b></div></div>`).join('');
     }catch(e){accountError('グループ情報を取得できません。'+e.message);}
   }
+  // 商品（種類＋メーカー・商品名）単位の編集。店舗のIDと価格履歴は保持する。
+  let groupEditIds=[];
+  function groupEditRows(){return [...$('groupStoreRows').querySelectorAll('[data-group-row]')];}
+  function addGroupEditRow(p={}){
+    const el=document.createElement('div');el.className='v100-group-edit-row';
+    el.dataset.groupRow=p.id||'';
+    const old=!!p.id;
+    el.innerHTML=`<div class="v100-group-edit-title"><b>${old?'登録済み店舗':'新しい店舗'}</b><button class="outline small" type="button" data-remove-group-row>削除</button></div>
+      <div class="v100-group-edit-fields">
+        <label>店舗<input data-ge="store" maxlength="60" value="${html(p.store||'')}" required></label>
+        <label>容量<input data-ge="amount" type="number" min="0.001" step="any" value="${html(p.amount??'')}" required></label>
+        <label>単位<input data-ge="unit" maxlength="12" value="${html(p.unit||'')}" required></label>
+        <label>価格（円）<input data-ge="price" type="number" min="0" step="any" value="${html(p.price??'')}" required></label>
+        <label>税込・税抜<select data-ge="taxMode"><option value="inc" ${p.taxMode!=='ex'?'selected':''}>税込</option><option value="ex" ${p.taxMode==='ex'?'selected':''}>税抜</option></select></label>
+        <label>税率（%）<input data-ge="tax" type="number" min="0" max="100" step="any" value="${html(p.tax??state.reducedTax)}" required></label>
+        <label class="v100-group-edit-special">特売情報（任意）<input data-ge="special" maxlength="240" value="${html(p.special||'')}"></label>
+      </div>`;
+    $('groupStoreRows').appendChild(el);
+  }
+  function openGroupEdit(id){
+    const representative=state.products.find(p=>p.id===id);if(!representative)return toast('商品が見つかりません。');
+    const key=productIdentity(representative),products=state.products.filter(p=>productIdentity(p)===key);
+    groupEditIds=products.map(x=>x.id);
+    $('groupEditName').value=representative.name;
+    $('groupEditReading').value=representative.reading||knownReading(representative.name);
+    $('groupEditInfo').value=representative.info;
+    $('groupEditLabel').innerHTML='<option value="">未分類</option>'+state.labels.map(x=>`<option value="${html(x.id)}">${html(x.name)}</option>`).join('');
+    $('groupEditLabel').value=representative.labelId||'';
+    $('groupEditHeading').textContent=`商品編集：${representative.name}${representative.info?' '+representative.info:''}`;
+    $('groupStoreRows').replaceChildren();products.forEach(addGroupEditRow);
+    $('groupEditError').classList.add('hidden');
+    $('groupEditDialog').showModal();
+  }
+  function saveGroupEdit(e){
+    e.preventDefault();
+    const error=message=>{const el=$('groupEditError');el.textContent=message;el.classList.remove('hidden');};
+    const name=$('groupEditName').value.trim(),reading=$('groupEditReading').value.trim(),info=$('groupEditInfo').value.trim(),labelId=$('groupEditLabel').value;
+    if(!name)return error('種類を入力してください。');
+    const rows=groupEditRows();if(!rows.length)return error('店舗を1件以上登録してください。');
+    const original=state.products.filter(p=>groupEditIds.includes(p.id));
+    if(!original.length)return error('元の商品が見つかりません。もう一度開いてください。');
+    const newIdentity=`${normalize(name)}\u0000${normalize(info)}`;
+    if(state.products.some(p=>!groupEditIds.includes(p.id)&&productIdentity(p)===newIdentity))
+      return error('同じ種類・メーカーの商品が既にあります。重複を避けるため、編集では別の商品に統合できません。');
+    const entries=[];const unique=new Set();
+    for(const element of rows){
+      const get=field=>element.querySelector(`[data-ge="${field}"]`)?.value??'';
+      const id=element.dataset.groupRow||newid(),existing=original.find(p=>p.id===id);
+      const store=get('store').trim(),amount=Number(get('amount')),unit=get('unit').trim(),rawPrice=get('price'),price=Number(rawPrice),tax=Number(get('tax'));
+      if(!store||!unit||!get('amount')||!Number.isFinite(amount)||amount<=0||rawPrice===''||!Number.isFinite(price)||price<0||get('tax')===''||!Number.isFinite(tax)||tax<0||tax>100)
+        return error('各店舗の店名・容量・単位・価格・税率を正しく入力してください。');
+      const basis=unitBasis(amount,unit),duplicateKey=`${normalize(store)}|${basis?.key||normalize(unit)}|${basis?.quantity||amount}`;
+      if(unique.has(duplicateKey))return error('同じ店舗・容量・単位の重複があります。');
+      unique.add(duplicateKey);
+      const changed=existing&&Number(existing.price)!==price;
+      const data={id,name,reading:reading||readingCandidate(name),info,labelId,store,amount,unit,price,tax,taxMode:get('taxMode'),special:get('special').trim(),
+        updatedAt:timestamp(),history:existing?.history||[],legacyHistory:existing?.legacyHistory||[]};
+      if(changed)data.history=[...data.history,{at:timestamp(),before:existing.price,after:price,store}];
+      entries.push(data);
+    }
+    const removed=original.filter(p=>!entries.some(next=>next.id===p.id));
+    if(removed.length&&!confirm(`${removed.length}件の店舗記録を削除します。過去の価格履歴も削除されます。よろしいですか？`))return;
+    const nextIds=new Set(groupEditIds);
+    state.products=[...state.products.filter(p=>!nextIds.has(p.id)),...entries];
+    if(removed.length){const removedIds=new Set(removed.map(p=>p.id));state.memoItems.forEach(m=>{if(removedIds.has(m.productId))m.productId='';});}
+    save();renderAll();$('groupEditDialog').close();toast('商品と店舗ごとの価格を保存しました。');
+  }
+  function openGroupHistory(id){
+    const p=state.products.find(x=>x.id===id);if(!p)return;
+    const rows=state.products.filter(x=>productIdentity(x)===productIdentity(p));
+    const events=rows.flatMap(row=>[
+      ...(row.history||[]).map(h=>({at:h.at,before:h.before,after:h.after,store:h.store||row.store,amount:row.amount,unit:row.unit})),
+      ...(row.legacyHistory||[]).map(h=>({at:h.updatedAt,before:h.beforePrice,after:h.afterPrice,store:h.store||row.store,amount:row.amount,unit:row.unit}))
+    ]).sort((a,b)=>str(b.at).localeCompare(str(a.at)));
+    $('historyHeading').textContent=`価格変更履歴：${p.name}${p.info?' '+p.info:''}`;
+    $('historyContent').innerHTML=events.length?events.map(h=>`<div class="history-row">
+      <small>${html(str(h.at).slice(0,10))} ・ ${html(h.store)} ・ ${html(yen(h.amount))}${html(h.unit)}</small>
+      <b>${h.before==null?'未設定':html(h.before)+'円'} → ${h.after==null?'未設定':html(h.after)+'円'}</b></div>`).join(''):'<p class="hint">価格変更履歴はありません。</p>';
+    $('historyDialog').showModal();
+  }
   function openHistory(id){
     const p=state.products.find(x=>x.id===id);if(!p)return;
     const list=[...(p.history||[]).map(x=>({at:x.at,before:x.before,after:x.after,store:x.store})),
@@ -1035,14 +1165,16 @@
   };
   $('bulkRows').addEventListener('input',updateBulk);$('bulkRows').addEventListener('change',updateBulk);
   document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
-  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog','labelManagerDialog','shareDialog','accountDialog','historyDialog']){
+  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog','labelManagerDialog','shareDialog','accountDialog','historyDialog','groupEditDialog']){
     $(id).addEventListener('click',e=>{if(e.target===$(id))$(id).close();});
     $(id).addEventListener('close',closeSuggestions);
   }
   document.addEventListener('click',e=>{
-    const el=e.target.closest('[data-nav],[data-jump],[data-edit],[data-history],[data-memo],[data-check],[data-remove-memo],[data-label-delete]');if(!el)return;
+    const el=e.target.closest('[data-nav],[data-jump],[data-edit-group],[data-history-group],[data-edit],[data-history],[data-memo],[data-check],[data-remove-memo],[data-label-delete]');if(!el)return;
     if(el.dataset.nav){showPage(el.dataset.nav);return;}
     if(el.dataset.jump){showPage(el.dataset.jump);return;}
+    if(el.dataset.editGroup){openGroupEdit(el.dataset.editGroup);return;}
+    if(el.dataset.historyGroup){openGroupHistory(el.dataset.historyGroup);return;}
     if(el.dataset.edit){openAdd(el.dataset.edit);return;}
     if(el.dataset.history){openHistory(el.dataset.history);return;}
     if(el.dataset.memo){addMemoProduct(el.dataset.memo);return;}
@@ -1057,6 +1189,30 @@
   document.addEventListener('change',e=>{
     const id=e.target?.dataset?.check;if(!id)return;
     const item=state.memoItems.find(x=>x.id===id);if(item){item.checked=e.target.checked;save();renderMemo();renderHome();}
+  });
+  // 種類ごとの比較対象切替と展開状態は画面内だけで保持（データを書き換えない）。
+  document.addEventListener('change',e=>{
+    const select=e.target.closest('[data-kind-filter]');if(!select)return;
+    const kind=normalize(select.dataset.kindFilter);
+    listFilterByKind.set(kind,select.value);
+    expandedKindNames.add(kind);
+    // フィルターの変更は該当する種類だけを再描画。他商品の開閉状態を維持する。
+    const card=select.closest('.v093-product-card');
+    const item=state.products.filter(x=>normalize(x.name)===kind);
+    if(card&&item.length){card.outerHTML=kindGroupCard(item);}
+  });
+  document.addEventListener('toggle',e=>{
+    const el=e.target;
+    if(!el?.matches?.('details.v093-product-card')||!el.isConnected)return;
+    if(el.open)expandedKindNames.add(el.dataset.kindKey);
+    else expandedKindNames.delete(el.dataset.kindKey);
+  },true);
+  $('groupEditForm').addEventListener('submit',saveGroupEdit);
+  $('addGroupStore').addEventListener('click',()=>addGroupEditRow());
+  $('groupStoreRows').addEventListener('click',e=>{
+    const b=e.target.closest('[data-remove-group-row]');if(!b)return;
+    if(groupEditRows().length<=1)return toast('店舗は1件以上必要です。');
+    b.closest('[data-group-row]').remove();
   });
   $('searchProducts').addEventListener('input',renderProducts);
   $('filterLabel').addEventListener('change',renderProducts);$('sortProducts').addEventListener('change',renderProducts);
