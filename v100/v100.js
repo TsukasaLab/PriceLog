@@ -466,7 +466,8 @@
     const firstKey=first?.id;
     const others=ordered.filter(r=>r.id!==firstKey);
     const leading=first?listingStoreRow(first):'';
-    const extra=others.length?`<details class="v100-more-stores"><summary>その他${others.length}件の店舗・容量を表示</summary>${others.map(listingStoreRow).join('')}</details>`:'';
+    // 種類タブを展開した時点ですべての店舗行を表示。二重の折りたたみは不要。
+    const extra=others.map(listingStoreRow).join('');
     const bestLine=unitBest.length?unitBest.map(item=>`<span>${html(unitPrice(item.row))}（${html(item.row.store)}）</span>`).join(' ／ '):'単価未登録';
     return `<section class="v100-manufacturer" data-manufacturer-key="${html(group.key)}">
       <div class="v100-manufacturer-head"><div class="v100-manufacturer-title">
@@ -1206,9 +1207,15 @@
   });
   document.addEventListener('toggle',e=>{
     const el=e.target;
-    if(!el?.matches?.('details.v093-product-card')||!el.isConnected)return;
-    if(el.open)expandedKindNames.add(el.dataset.kindKey);
-    else expandedKindNames.delete(el.dataset.kindKey);
+    if(!el?.matches?.('#productItems > details.v093-product-card')||!el.isConnected)return;
+    if(el.open){
+      // 一覧は常に1種類だけ展開。切替先を開いた時に以前の商品を閉じる。
+      expandedKindNames.clear();
+      expandedKindNames.add(el.dataset.kindKey);
+      document.querySelectorAll('#productItems > details.v093-product-card[open]').forEach(other=>{
+        if(other!==el)other.open=false;
+      });
+    }else expandedKindNames.delete(el.dataset.kindKey);
   },true);
   $('groupEditForm').addEventListener('submit',saveGroupEdit);
   $('addGroupStore').addEventListener('click',()=>addGroupEditRow());
