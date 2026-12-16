@@ -406,54 +406,70 @@
     }
     return [...groups.values()];
   }
+  // Ver.0.93 の商品一覧と同じ「細い見出し行 → タップして店舗内訳を開く」構造。
+  // v1.00 のデータモデル、商品編集、履歴、買い物メモは変更しない。
   function kindGroupCard(rows, sort='name'){
-    const kind=rows[0]?.name||'';
+    const p=rows[0];
     const ordered=rows.slice().sort((a,b)=>{
-      if(sort==='price')return (actualPrice(a)??Infinity)-(actualPrice(b)??Infinity) || a.store.localeCompare(b.store,'ja');
       if(sort==='recent')return (Date.parse(b.updatedAt)||0)-(Date.parse(a.updatedAt)||0);
-      const storeOrder=a.store.localeCompare(b.store,'ja');
-      if(storeOrder)return storeOrder;
-      const aBasis=unitBasis(a.amount,a.unit),bBasis=unitBasis(b.amount,b.unit);
-      if(aBasis?.key===bBasis?.key && aBasis?.quantity!==bBasis?.quantity)return (aBasis?.quantity||0)-(bBasis?.quantity||0);
-      return a.info.localeCompare(b.info,'ja') || `${a.amount}${a.unit}`.localeCompare(`${b.amount}${b.unit}`,'ja');
+      const aa=unitBasis(a.amount,a.unit),bb=unitBasis(b.amount,b.unit);
+      if(aa?.key===bb?.key&&aa?.quantity>0&&bb?.quantity>0){
+        const aRate=(actualPrice(a)??Infinity)/aa.quantity;
+        const bRate=(actualPrice(b)??Infinity)/bb.quantity;
+        if(aRate!==bRate)return aRate-bRate;
+      }
+      return a.store.localeCompare(b.store,'ja')||a.info.localeCompare(b.info,'ja');
     });
-    const bases=new Map();
-    for(const row of rows){
-      const basis=unitBasis(row.amount,row.unit),groupKey=basis?.key||`unknown:${row.unit}`;
+    const priced=ordered.filter(x=>actualPrice(x)!==null);
+    const best=priced.slice().sort((a,b)=>(actualPrice(a)??Infinity)-(actualPrice(b)??Infinity))[0];
+    const capacities=[...new Set(rows.map(x=>`${x.amount}${x.unit}`))];
+    const size=capacities.length===1?capacities[0]:`${capacities.length}規格`;
+    const rowsHtml=ordered.map(row=>{
       const price=actualPrice(row);
-      if(!basis||price===null)continue;
-      const rate=price/basis.quantity;
-      const current=bases.get(groupKey);
-      if(!current || rate<current.rate || (rate===current.rate && price<(current.price??Infinity)))
-        bases.set(groupKey,{row,rate,price,basis});
-    }
-    const front=[...bases.values()].sort((a,b)=>a.rate-b.rate||a.row.store.localeCompare(b.row.store,'ja'));
-    if(!front.length&&rows.length)front.push({row:ordered[0],rate:Infinity,price:null,basis:null,noPrice:true});
-    const shown=new Set(front.map(v=>v.row.id));
-    const others=ordered.filter(row=>!shown.has(row.id));
-    const variants=new Set(rows.map(variantKey)).size;
-    const hasMixedUnits=bases.size>1;
-    const line=(row,best=false)=>{
-      const price=actualPrice(row),meta=row.info?`<small class="product-kind-info">${html(row.info)}</small>`:'';
-      const special=row.special?`<small class="sale-note">特売情報：${html(row.special)}</small>`:'';
-      const basis=unitBasis(row.amount,row.unit);
-      const bestText=best&&price!==null?`<span class="kind-best-tag">${hasMixedUnits?`最安（円/${html(basis?.suffix||row.unit)}）`:'最安単価'}</span>`:'';
-      return `<article class="product-kind-line${best?' is-kind-best':''}" data-product-row-id="${html(row.id)}">
-        <div class="product-kind-description">
-          <div class="product-kind-store">${storeIconMarkup(row.store)}<b>${html(row.store)}</b><strong class="product-kind-capacity">${html(yen(row.amount))}${html(row.unit)}</strong>${bestText}</div>
-          ${meta}<small class="product-kind-unit">${html(unitPrice(row))}</small>${special}
-          <span class="chip">${html(categoryName(row))}</span>
+      const special=row.special?`<span class="v093-row-special">${html(row.special)}</span>`:'';
+      return `<div class="v093-store-row" data-product-row-id="${html(row.id)}">
+        <div class="v093-store-main">
+          <b>${html(row.store||'店舗未入力')}</b>
+          ${row.info?`<span class="v093-store-info">${html(row.info)}</span>`:''}
+          <span class="v093-store-size">${html(yen(row.amount))}${html(row.unit)}</span>
+          ${special}
         </div>
-        <div class="product-kind-price"><strong>${price===null?'未登録':yen(price)+'円'}</strong><small>税込</small></div>
-        <div class="row-actions product-kind-actions"><button type="button" data-memo="${html(row.id)}">買い物メモに追加</button><button type="button" data-edit="${html(row.id)}">編集</button><button type="button" data-history="${html(row.id)}">履歴</button></div>
-      </article>`;
-    };
-    return `<section class="product-kind-group" aria-label="種類：${html(kind)}">
-      <div class="product-kind-head"><h2>${html(kind)}</h2><span>${variants}規格・${rows.length}件</span></div>
-      ${hasMixedUnits?'<p class="kind-unit-notice">単位が異なるため、比較できる単位ごとに最安を表示しています。</p>':''}
-      <div class="product-kind-rows">${front.map(x=>line(x.row,true)).join('')}</div>
-      ${others.length?`<details class="kind-other-details"><summary>その他${others.length}件</summary><div class="product-kind-rows kind-extra-rows">${others.map(x=>line(x,false)).join('')}</div></details>`:''}
-    </section>`;
+        <div class="v093-store-value"><strong>${price===null?'未登録':yen(price)+'円'}</strong><small>${html(unitPrice(row))}</small></div>
+        <div class="v093-store-actions">
+          <button type="button" data-memo="${html(row.id)}">メモ</button>
+          <button type="button" data-edit="${html(row.id)}">編集</button>
+          <button type="button" data-history="${html(row.id)}">履歴</button>
+        </div>
+      </div>`;
+    }).join('');
+    return `<details class="v093-product-card" data-product-name="${html(p.name)}">
+      <summary class="v093-product-summary">
+        <span class="v093-summary-main"><b class="v093-product-name">${html(p.name)}</b>
+          <small class="v093-product-size">${html(size)}</small>
+          ${p.labelId?`<span class="v093-label-chip">${html(categoryName(p))}</span>`:''}
+        </span>
+        <span class="v093-best-wrap">
+          ${best?`<span class="v093-low-badge">最安</span><span class="v093-best-store">${html(best.store||'店舗未入力')}</span><strong class="v093-best-price">${yen(actualPrice(best))}円</strong>`:
+            '<span class="v093-best-price v093-no-price">価格未登録</span>'}
+        </span><span class="v093-chevron" aria-hidden="true">›</span>
+      </summary>
+      <div class="v093-product-detail"><div class="v093-detail-head">店舗別の価格・容量・単価（${rows.length}件）</div>${rowsHtml}</div>
+    </details>`;
+  }
+  function v093KanaGroup(rows){
+    const r=groupReadingSortKey(rows),ch=r.charAt(0);
+    if(/[a-z]/i.test(ch))return ch.toUpperCase();
+    if(/[0-9]/.test(ch))return '0-9';
+    const parts=[['あ',/^[ぁあぃいうぅえぇお]/],['か',/^[かがきぎくぐけげこご]/],['さ',/^[さざしじすずせぜそぞ]/],['た',/^[ただちぢっつづてでとど]/],['な',/^[なにぬねの]/],['は',/^[はばぱひびぴふぶぷへべぺほぼぽ]/],['ま',/^[まみむめも]/],['や',/^[ゃやゅゆょよ]/],['ら',/^[らりるれろ]/],['わ',/^[ゎわをん]/]];
+    return parts.find(([,test])=>test.test(ch))?.[0]||'その他';
+  }
+  function v093GroupRank(group){
+    const kana=['あ','か','さ','た','な','は','ま','や','ら','わ'];
+    const idx=kana.indexOf(group);
+    if(idx!==-1)return idx;
+    if(/^[A-Z]$/.test(group))return 100+group.charCodeAt(0)-65;
+    if(group==='0-9')return 200;
+    return 300;
   }
   function updateLabelOptions(){
     const f=$('filterLabel'),old=f.value;
@@ -473,7 +489,15 @@
       return compareJapanese(groupReadingSortKey(a),groupReadingSortKey(b)) || compareJapanese(a[0].name,b[0].name);
     });
     $('productCount').textContent=`${groups.length}種類・${filtered.length}件`;
-    $('productItems').innerHTML=groups.length?groups.map(g=>kindGroupCard(g,sort)).join(''):'<div class="empty-state">該当する商品がありません。</div>';
+    // 五十音順のときだけ、Ver.0.93と同じ「あ・か・さ...」区切りを表示。
+    if(sort==='name')groups.sort((a,b)=>v093GroupRank(v093KanaGroup(a))-v093GroupRank(v093KanaGroup(b))||compareJapanese(groupReadingSortKey(a),groupReadingSortKey(b)));
+    let lastKana='';
+    $('productItems').innerHTML=groups.length?groups.map(g=>{
+      const kana=sort==='name'?v093KanaGroup(g):'';
+      const heading=kana&&kana!==lastKana?`<div class="v093-kana-label">${html(kana)}</div>`:'';
+      lastKana=kana;
+      return heading+kindGroupCard(g,sort);
+    }).join(''):'<div class="empty-state">該当する商品がありません。</div>';
   }
   function renderLabels(){
     updateLabelOptions();$('labelCount').textContent=`${state.labels.length}種類のラベル`;
