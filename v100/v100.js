@@ -435,14 +435,17 @@
     const br=bb&&actualPrice(b)!==null?actualPrice(b)/bb.quantity:Infinity;
     return ar-br || compareJapanese(a.store,b.store) || (a.amount-b.amount);
   }
-  function previewUnitRow(item,showProduct=true){
+  // 折りたたみ一覧：１行目は商品名を広く、２行目はラベル→容量→店舗と価格・単価を配置。
+  function previewUnitRow(item,labelMarkup=''){
     const p=item.row;
     return `<span class="v100-preview-line">
-      <span class="v100-preview-product">${showProduct&&p.info?html(p.info):''}</span>
-      <span class="v100-preview-size">${html(yen(p.amount))}${html(p.unit)}</span>
-      <span class="v100-preview-store" title="${html(p.store)}">${html(p.store||'店舗未入力')}</span>
-      <strong class="v093-best-price">${yen(item.price)}円</strong>
-      <small class="v093-best-unit">${html(unitPrice(p))}</small>
+      <span class="v100-preview-meta">
+        ${labelMarkup}
+        <span class="v100-preview-size">${html(yen(p.amount))}${html(p.unit)}</span>
+        <span class="v100-preview-store" title="${html(p.store||'店舗未入力')}">${html(p.store||'店舗未入力')}</span>
+      </span>
+      <span class="v100-preview-value"><strong class="v093-best-price">${yen(item.price)}円</strong>
+        <small class="v093-best-unit">${html(unitPrice(p))}</small></span>
     </span>`;
   }
   function listingStoreRow(row){
@@ -484,8 +487,9 @@
     const preview=collapsedBest[0]?.row||rows[0];
     const chips=[...new Set(rows.map(r=>categoryName(r)))];
     const title=html(p.name),previewName=preview.info&&normalize(preview.info)!==normalize(p.name)?html(preview.info):'';
-    const summary=collapsedBest.length?collapsedBest.map(item=>previewUnitRow(item,false)).join(''):
-      `<span class="v100-preview-line"><span class="v100-preview-size">${html(yen(preview.amount))}${html(preview.unit)}</span><small>価格・単価未登録</small></span>`;
+    const labelMarkup=chips.map(x=>`<span class="v093-label-chip">${html(x)}</span>`).join('');
+    const summary=collapsedBest.length?collapsedBest.map((item,index)=>previewUnitRow(item,index===0?labelMarkup:'')).join(''):
+      `<span class="v100-preview-line"><span class="v100-preview-meta">${labelMarkup}<span class="v100-preview-size">${html(yen(preview.amount))}${html(preview.unit)}</span><span class="v100-preview-store" title="${html(preview.store||'店舗未入力')}">${html(preview.store||'店舗未入力')}</span></span><small class="v100-preview-empty">価格・単価未登録</small></span>`;
     const notice=collapsedBest.length>1?'<small class="v100-mixed-note">比較できない単位は、それぞれの最安を表示</small>':'';
     const filterUI=options.length>1?`<label class="v100-filter-label">比較対象
       <select data-kind-filter="${title}" aria-label="${title}の比較対象">
@@ -497,9 +501,8 @@
     const unitMessage=activeBest.length?activeBest.map(item=>`${html(unitPrice(item.row))}（${html(item.row.store||'店舗未入力')}）`).join(' ／ '):'価格未登録';
     return `<details class="v093-product-card" data-kind-key="${html(kindKey)}" ${expandedKindNames.has(kindKey)?'open':''}>
       <summary class="v093-product-summary">
-        <span class="v093-summary-main"><span class="v093-name-line"><b class="v093-product-name">${title}</b>${previewName?`<span class="v093-product-info">${previewName}</span>`:''}</span>
-          <span class="v093-summary-meta">${chips.map(x=>`<span class="v093-label-chip">${html(x)}</span>`).join('')}</span>${notice}</span>
-        <span class="v093-best-wrap">${summary}</span><span class="v093-chevron" aria-hidden="true">›</span>
+        <span class="v093-summary-main"><span class="v093-name-line"><b class="v093-product-name">${title}</b>${previewName?`<span class="v093-product-info">${previewName}</span>`:''}</span></span>
+        <span class="v093-best-wrap">${summary}${notice}</span><span class="v093-chevron" aria-hidden="true">›</span>
       </summary>
       <div class="v093-product-detail">
         <div class="v100-comparison-bar">${filterUI}
