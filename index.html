@@ -3,556 +3,238 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f7f1e4">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>PriceLog</title>
-  <link rel="manifest" href="./manifest.webmanifest?v=0.93">
-  <link rel="apple-touch-icon" href="./icon-192-v058.png">
-  <link rel="stylesheet" href="./style.css?v=0.93">
+  <meta name="theme-color" content="#f5f6f3">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-pricelog-v093.png">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://icgwnxppibsbiciuyvjg.supabase.co https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'; frame-src 'none'">
+  <meta name="robots" content="noindex,nofollow">
+  <title>PriceLog Ver.1.00 Rev.22</title>
+  <link rel="stylesheet" href="./v100.css?v=1.00.22">
+  <script src="./cloud-v100.js?v=1.00.22" defer></script>
+  <script src="./v100.js?v=1.00.22" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <strong>PriceLog</strong> <small class="app-version">Ver.0.93</small>
-    </div>
-    <div class="top-actions">
-      <button id="btnProductList" class="ghost mini view-jump" type="button">商品一覧</button>
-      <button id="btnStorePurchase" class="ghost mini view-jump" type="button">買い物メモ</button>
-      <button id="btnShelfCompare" class="ghost mini view-jump" type="button">売り場比較</button>
-      <button id="btnAccount" class="icon-btn account-button" type="button" aria-label="アカウント"><span id="accountFallback" aria-hidden="true">人</span><img id="accountAvatar" class="account-avatar hidden" alt=""></button>
-      <button id="btnSettings" class="icon-btn" type="button" aria-label="設定">⚙</button>
-      <button id="btnAddProduct" class="primary mini" type="button">＋商品</button>
-    </div>
-  </header>
-
-  <main>
-    <div id="productListHead" class="store-purchase-head product-list-head">
-      <div><strong>商品一覧</strong></div>
-      <div class="list-management-actions"><button id="btnBulkLabels" class="ghost mini" type="button">ラベル一括設定</button><button id="btnBulkStore" class="ghost mini" type="button">店舗一括追加</button></div>
-    </div>
-
-    <nav id="labelTabs" class="label-tabs" role="tablist" aria-label="商品一覧のラベル"></nav>
-
-    <section class="searchbar">
-      <input id="searchInput" type="search" placeholder="商品を検索" autocomplete="off">
-      <span id="productCount" class="count"></span>
+  <div id="authShell" class="auth-shell">
+    <section class="auth-card">
+      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.22</small></div></div>
+      
+      <div id="authStart" class="auth-step">
+        <h1>利用方法を選択</h1>
+        <p class="muted">アカウントなしでも全機能を利用できます。クラウド保存と共有にはログインが必要です。</p>
+        <button id="chooseLogin" class="choice-button"><b>ログイン</b><small>登録済みのアカウントで利用</small></button>
+        <button id="chooseRegister" class="choice-button"><b>新規登録</b><small>メールアドレスとパスワードで登録</small></button>
+        <button id="chooseGuest" class="choice-button guest-choice"><b>ログインなしで使用</b><small>この端末で使用</small></button>
+      </div>
+      <div id="authLogin" class="auth-step hidden">
+        <h1>ログイン</h1>
+        <form id="loginForm" novalidate>
+          <label>Gmailアドレス<input type="email" name="email" placeholder="example@gmail.com" autocomplete="off" required></label>
+          <label>パスワード<span class="password-wrap"><input type="password" name="password" placeholder="パスワード" autocomplete="off" required><button type="button" class="reveal" aria-label="パスワードを表示" aria-pressed="false" title="パスワードの表示切替"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.4-5.6 9.8-5.6 9.8 5.6 9.8 5.6-3.4 5.6-9.8 5.6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M3 21L21 3"/></svg></button></span></label>
+          <button class="primary full" type="submit">ログイン</button>
+        </form>
+        <p class="hint"><button id="passwordForgot" class="text-button" type="button">パスワードを忘れた場合</button><button id="loginGoogle" class="outline full" type="button">既存のGoogleアカウントでログイン</button></p>
+        <button class="text-button auth-back" type="button">利用方法の選択に戻る</button>
+      </div>
+      <div id="authRegister" class="auth-step hidden">
+        <h1>新規登録</h1>
+        <p class="muted">Gmailアドレスと、PriceLog専用のパスワードを入力してください。Googleアカウントのパスワードは使用しないでください。</p>
+        <form id="registerForm" novalidate>
+          <label>Gmailアドレス<input type="email" name="email" placeholder="example@gmail.com" autocomplete="off" required></label>
+          <label>パスワード<span class="password-wrap"><input type="password" name="password" placeholder="パスワード" autocomplete="off" minlength="8" required><button type="button" class="reveal" aria-label="パスワードを表示" aria-pressed="false" title="パスワードの表示切替"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.4-5.6 9.8-5.6 9.8 5.6 9.8 5.6-3.4 5.6-9.8 5.6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M3 21L21 3"/></svg></button></span></label>
+          <button class="primary full" type="submit">確認入力へ進む</button>
+        </form>
+        <button class="text-button auth-back" type="button">利用方法の選択に戻る</button>
+      </div>
+      <div id="authConfirm" class="auth-step hidden">
+        <h1>登録内容の確認</h1>
+        <p class="muted">メールアドレスとパスワードをもう一度入力してください。</p>
+        <form id="confirmForm" novalidate>
+          <label>Gmailアドレス（確認用）<input type="email" name="email" placeholder="もう一度入力" autocomplete="off" required></label>
+          <label>パスワード（確認用）<span class="password-wrap"><input type="password" name="password" placeholder="もう一度入力" autocomplete="off" required><button type="button" class="reveal" aria-label="パスワードを表示" aria-pressed="false" title="パスワードの表示切替"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.4-5.6 9.8-5.6 9.8 5.6 9.8 5.6-3.4 5.6-9.8 5.6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="M3 21L21 3"/></svg></button></span></label>
+          <button class="primary full" type="submit">入力内容を確認</button>
+        </form>
+        <button id="backRegister" class="text-button" type="button">新規登録に戻る</button>
+      </div>
+      <div id="authReset" class="auth-step hidden"><h1>パスワード再設定</h1><p class="muted">登録したGmailアドレスに再設定用のメールを送信します。</p><form id="resetForm"><label>Gmailアドレス<input type="email" name="email" placeholder="example@gmail.com" required></label><button class="primary full" type="submit">再設定メールを送る</button></form><button type="button" class="text-button auth-back">戻る</button></div>
+      <div id="authNewPassword" class="auth-step hidden"><h1>新しいパスワード</h1><form id="newPasswordForm"><label>新しいパスワード<input type="password" name="password" minlength="8" required autocomplete="new-password"></label><button class="primary full" type="submit">パスワードを変更</button></form></div>
+      <p id="authMessage" class="notice hidden" role="status"></p>
+      
     </section>
+  </div>
 
-    <section id="bulkStoreBar" class="bulk-store-bar hidden">
-      <div class="bulk-store-top">
-        <strong id="bulkBarTitle">選択した商品に店舗を一括追加</strong>
-        <span id="bulkSelectedCount">0件選択</span>
-      </div>
-      <div class="bulk-store-controls">
-        <input id="bulkStoreName" type="text" maxlength="40" placeholder="店舗名">
-        <select id="bulkLabelChoice" class="hidden" aria-label="設定するラベル"></select>
-        <button id="btnBulkSelectAll" class="ghost mini" type="button">全選択</button>
-        <button id="btnBulkAdd" class="primary mini" type="button">追加</button>
-        <button id="btnBulkCancel" class="ghost mini" type="button">終了</button>
-      </div>
-      <div id="bulkMessage" class="bulk-message"></div>
-    </section>
-
-    <section id="productList" class="product-list"></section>
-    <div id="emptyState" class="empty hidden">
-      <div>商品がまだないよ。「＋商品」から追加してね。</div>
-      <a class="guide-start-link" href="./guide.html">初めて使う方：最初の設定と使い方を見る</a>
-    </div>
-
-    <section id="storePurchaseView" class="store-purchase-view hidden">
-      <div class="store-purchase-head">
-        <div>
-          <strong>買い物メモ</strong>
-          <div id="shoppingMemoDuplicate" class="shopping-memo-duplicate hidden"></div>
-        </div>
-      </div>
-      <div class="shopping-memo-tools searchbar">
-        <input id="storePurchaseSearch" class="store-purchase-search" type="search" placeholder="店舗を検索" autocomplete="off">
-      </div>
-      <div id="storePurchaseList" class="store-purchase-list"></div>
-      <div id="storePurchaseEmpty" class="empty hidden">登録されている店舗・商品がまだないよ。</div>
-    </section>
-
-    <section id="shelfCompareView" class="shelf-compare-view hidden">
-      <div class="store-purchase-head"><div><strong>売り場比較</strong></div></div>
-      <div id="shelfCompareError" class="shelf-compare-error hidden" role="alert"></div>
-      <div class="shelf-compare-base">
-        <label>比較する種類<span class="shelf-choice-input"><input id="shelfCompareType" type="text" maxlength="60" autocomplete="off"><button id="btnShelfCompareTypeChoices" class="ghost shelf-choice-button" type="button" aria-label="登録済みの種類から選択"><span aria-hidden="true">⌄</span></button></span></label>
-        <label>店舗<span class="shelf-choice-input"><input id="shelfCompareStore" type="text" maxlength="40" autocomplete="off"><button id="btnShelfCompareStoreChoices" class="ghost shelf-choice-button" type="button" aria-label="登録済みの店舗から選択"><span aria-hidden="true">⌄</span></button></span></label>
-        <label>税込/抜<select id="shelfComparePriceType"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
-        <label>税率<select id="shelfCompareTax"></select></label>
-      </div>
-      <div class="shelf-compare-table">
-        <div class="shelf-compare-row shelf-compare-head" aria-hidden="true">
-          <span>選択</span><span>商品情報</span><span>容量</span><span>通常価格</span><span>安売価格</span><span id="shelfUnitPriceHead">単価</span><span aria-label="削除"></span>
-        </div>
-        <div id="shelfCompareList" class="shelf-compare-list"></div>
-      </div>
-      <div class="shelf-compare-actions">
-        <button id="btnAddShelfCompare" class="ghost" type="button">＋比較商品</button>
-        <button id="btnRegisterShelfCompare" class="primary" type="button">選択した商品を反映</button>
-        <button id="btnClearShelfCompare" class="ghost" type="button">クリア</button>
-      </div>
-    </section>
-
-    <section class="ad-area" aria-label="広告">
-      <div class="ad-label">広告</div>
-      <div id="adFrameHost" class="ad-frame-host" aria-live="off"></div>
-    </section>
-  </main>
-
-  <dialog id="productDialog" class="dialog">
-    <button id="btnCloseProductDialog" class="product-dialog-close icon-btn" type="button" aria-label="閉じる">×</button>
-    <form id="productForm" method="dialog">
-      <div class="dialog-head">
-        <strong id="productDialogTitle">商品追加</strong>
-      </div>
-
-      <fieldset class="product-kind-choice">
-        <legend>どちらで登録する？</legend>
-        <input id="productKind" type="hidden" value="">
-        <label class="kind-choice-card">
-          <input id="productKindProduct" type="radio" name="productKindChoice" value="product">
-          <span><strong>商品名</strong><small>同じ商品を店舗ごとに比較</small></span>
-        </label>
-        <label class="kind-choice-card">
-          <input id="productKindType" type="radio" name="productKindChoice" value="type">
-          <span><strong>種類比較</strong><small>容量が違う商品を単価で比較</small></span>
-        </label>
-      </fieldset>
-
-      <div class="product-name-choice-grid">
-        <label id="productNameField" class="choice-input-field is-disabled">商品名
-          <input id="productName" maxlength="80" disabled placeholder="先に「商品名」を選択">
-        </label>
-        <label id="productTypeNameField" class="choice-input-field is-disabled">種類
-          <input id="productTypeName" maxlength="60" disabled placeholder="先に「種類比較」を選択">
-        </label>
-      </div>
-      <span class="field-hint">選ばれていない方の入力内容も保持します。</span>
-
-      <label class="reading-field">ラベル
-        <select id="productLabel"><option value="">未分類</option></select>
-        <span class="field-hint">作成済みのラベルを選択。前回選んだラベルが初期値になります。</span>
-      </label>
-
-      <label class="reading-field">よみがな
-        <input id="productReading" maxlength="80">
-        <span class="field-hint">選択中の名前から候補を自動入力。必要なら修正できる。</span>
-      </label>
-
-      <div id="productAmountGroup" class="grid3">
-        <label>内容量
-          <input id="productAmount" required type="text" inputmode="decimal" value="100">
-        </label>
-        <label>単位
-          <select id="productUnit">
-            <option value=""></option>
-            <option value="g">g</option>
-            <option value="kg">kg</option>
-            <option value="mg">mg</option>
-            <option value="ml">ml</option>
-            <option value="L">L</option>
-            <option value="cl">cl</option>
-            <option value="dl">dl</option>
-            <option value="m">m</option>
-            <option value="cm">cm</option>
-            <option value="mm">mm</option>
-            <option value="個">個</option>
-            <option value="枚">枚</option>
-            <option value="粒">粒</option>
-            <option value="本">本</option>
-            <option value="袋">袋</option>
-            <option value="箱">箱</option>
-            <option value="パック">パック</option>
-            <option value="セット">セット</option>
-            <option value="束">束</option>
-            <option value="缶">缶</option>
-            <option value="瓶">瓶</option>
-            <option value="カップ">カップ</option>
-            <option value="食">食</option>
-            <option value="ロール">ロール</option>
-            <option value="組">組</option>
-            <option value="錠">錠</option>
-            <option value="包">包</option>
-            <option value="ケース">ケース</option>
-            <option value="台">台</option>
-            <option value="冊">冊</option>
-            <option value="足">足</option>
-            <option value="__custom__">その他…</option>
-          </select>
-        </label>
-        <label>既定税率
-          <select id="productTax"></select>
-        </label>
-      </div>
-
-      <section id="productStoreSection" class="product-add-store-section">
-        <div class="product-add-store-head">
-          <div>
-            <strong>店舗・価格</strong>
-            <small>任意。買い物中なら商品と一緒に登録できる。</small>
+  <div id="appShell" class="app-shell hidden">
+    <header class="app-header">
+      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.22</small></div></div>
+      <div class="header-actions"><span id="syncStatus" class="sync-status" role="status"></span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
+    </header>
+    <div class="app-body">
+      <aside class="side-nav" aria-label="メニュー">
+        <button data-nav="home" class="nav active">ホーム</button>
+        <button data-nav="products" class="nav">商品一覧</button>
+        <button data-nav="compare" class="nav">売り場比較</button>
+        <button data-nav="memo" class="nav">買い物メモ</button>
+      </aside>
+      <main class="content">
+        <section id="pageHome" class="page">
+          <div class="page-heading"><div><small>HOME</small><h1>ホーム</h1><p>登録状況と最近の商品の確認</p></div></div>
+          <div class="stat-grid">
+            <button class="stat-card" data-jump="products"><span>登録商品</span><strong id="statProducts">0<small> 件</small></strong><em>商品一覧を開く</em></button>
+            <button class="stat-card" data-jump="memo"><span>買い物メモ</span><strong id="statMemo">0<small> 件</small></strong><em>メモを開く</em></button>
           </div>
-          <button id="btnAddProductStore" class="ghost mini" type="button">＋店舗</button>
-        </div>
-        <div id="productStoreList" class="product-add-store-list"></div>
-      </section>
+          <section class="panel"><div class="panel-heading"><h2>最近の商品</h2><button class="outline small" data-jump="products">すべて見る</button></div><div id="recentItems" class="item-stack"></div></section>
+        </section>
+        <section id="pageProducts" class="page hidden">
+          <div class="page-heading"><div><small>PRODUCTS</small><h1>商品一覧</h1><p>種類ごとにまとめ、店舗・内容量別の価格を確認できます。</p></div></div>
+          <div class="panel filters"><label class="sr-only" for="searchProducts">商品検索</label><input id="searchProducts" type="search" placeholder="商品名・よみがな・店舗名で検索"><label class="sr-only" for="filterLabel">分類</label><select id="filterLabel"><option value="all">すべての分類</option></select><select id="sortProducts" aria-label="並べ替え"><option value="name">五十音順</option><option value="recent">更新順</option><option value="price">単価が安い順</option></select></div>
+          <div class="list-meta"><strong id="productSummary">商品一覧</strong><span id="productCount">0件</span></div>
+          <div id="productScrollArea" class="product-scroll-area" tabindex="0" aria-label="商品一覧のスクロール領域"><div id="productItems" class="item-stack"></div></div>
+        </section>
+        <section id="pageCompare" class="page hidden">
+          <div class="page-heading"><div><small>COMPARE</small><h1>売り場比較</h1><p>同じ種類の商品を、内容量当たりの価格で比較します。</p></div></div>
+          <section class="panel compare-panel">
+            <p class="compare-intro">本日の税込店頭価格を入力してください。登録商品には反映されません。</p>
+            <div class="panel-heading"><h2>比較する商品</h2><button id="addCompareRow" class="outline small" type="button">＋商品を追加</button></div>
+            <div id="compareRows" class="compare-rows"></div>
+            <div class="compare-hint" id="compareResult">2件以上入力すると単価を比較できます。</div>
+          </section>
+        </section>
+        <section id="pageMemo" class="page hidden">
+          <div class="page-heading"><div><small>SHOPPING MEMO</small><h1>買い物メモ</h1><p>商品一覧から追加した商品を確認できます。</p></div></div>
+          <section class="panel memo-panel">
+            <div class="panel-heading"><h2>買い物リスト</h2><span class="hint">店舗を切り替えずに確認できます。</span></div>
+            <div class="memo-total"><span id="memoCount">未購入 0件</span><div class="memo-total-amount"><strong id="memoTotal">0円</strong><small>税込・目安</small></div></div>
+            <form id="memoAddForm" class="memo-add-form">
+              <input id="memoAddName" data-suggest="memo" maxlength="100" autocomplete="off" placeholder="買う商品・種類" aria-label="買う商品・種類">
+              <input id="memoAddStore" data-suggest="store" maxlength="60" autocomplete="off" placeholder="店舗（任意）" aria-label="店舗">
+              <input id="memoAddPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="価格（任意）" aria-label="税込価格">
+              <button class="primary" type="submit">追加</button>
+            </form>
+            <div id="memoItems" class="memo-list"></div>
+          </section>
+        </section>
+      </main>
+    </div>
+    <nav class="bottom-nav" aria-label="画面切替"><button data-nav="home" class="nav active"><span>⌂</span>ホーム</button><button data-nav="products" class="nav"><span>▤</span>商品一覧</button><span class="bottom-add-slot" aria-hidden="true"></span><button data-nav="compare" class="nav"><span>≒</span>売り場比較</button><button data-nav="memo" class="nav"><span>☑</span>買い物メモ</button></nav>
+    <button id="openAdd" class="floating-add" type="button" aria-label="商品登録" title="商品登録"><span class="floating-add-plus" aria-hidden="true">＋</span><span class="floating-add-label" aria-hidden="true">登録</span></button>
+  </div>
 
-      <div class="dialog-actions">
-        <button class="primary" value="default" type="submit">保存</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="labelManagerDialog" class="dialog label-manager-dialog">
-    <div class="simple-dialog-body">
-      <div class="dialog-head"><strong>ラベル管理</strong><button id="btnCloseLabelManager" class="icon-btn" type="button" aria-label="閉じる">×</button></div>
-      <p class="template-note">作ったラベルは商品設定から選べます。削除しても商品は消えず「未分類」になります。</p>
-      <div class="label-create-row"><input id="newLabelName" type="text" maxlength="32" placeholder="例：野菜、飲料、日用品"><button id="btnCreateLabel" class="ghost" type="button">追加</button></div>
-      <div id="labelManagerCount" class="template-note"></div>
-      <div id="labelManagerRows" class="label-manager-rows"></div>
+  <dialog id="settingsDialog" class="modal" aria-labelledby="settingsHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="settingsHeading">設定</h2><button class="icon-button" data-close="settingsDialog" aria-label="閉じる" type="button">×</button></div>
+      <div class="modal-body">
+        
+        <section class="setting-section"><h3>ヘルプ</h3><a href="./guide.html" class="outline full link-button" target="_blank" rel="noopener">はじめに・使い方</a></section>
+        <section class="setting-section"><h3>消費税</h3><div class="setting-grid-two"><label>標準税率<span class="percentage-input"><input id="standardTax" type="number" inputmode="decimal" min="0" max="100" step="any" value="10"><span>%</span></span></label><label>軽減税率<span class="percentage-input"><input id="reducedTax" type="number" inputmode="decimal" min="0" max="100" step="any" value="8"><span>%</span></span></label></div></section>
+        <section class="setting-section"><h3>価格入力</h3><label>初期状態<select id="defaultPriceType"><option value="inc">税込</option><option value="ex">税抜</option></select></label></section>
+        <section class="setting-section"><h3>商品登録</h3><label>初期状態<select id="defaultKind"><option value="single">個別登録</option><option value="bulk">一括登録</option></select></label></section>
+        <section class="setting-section"><h3>商品ラベル</h3><button id="manageLabels" class="outline full" type="button">ラベル管理（追加・変更・並び替え）</button></section>
+        <section class="setting-section"><h3>データ管理</h3>
+          <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button><button id="importTrialData" class="outline full hidden" type="button">以前の試験版データを引き継ぐ</button></div>
+          <input id="backupFileInput" class="hidden" type="file" accept=".json,application/json">
+          <div class="setting-subhead">別の端末とのデータ共有</div>
+          <div class="setting-button-stack"><button id="shareProducts" class="outline full" type="button">共有する商品を選ぶ</button><button id="mergeSharedData" class="outline full" type="button">共有データを追加する</button></div>
+          <input id="sharedFileInput" class="hidden" type="file" accept=".json,application/json">
+        </section>
+        <section class="setting-section danger-section"><h3>商品データ削除</h3><p>表示中の商品情報を全て削除します。</p><button id="deleteAll" class="danger full" type="button">商品情報削除</button></section>
+        <section class="setting-section"><h3>アカウント・保存先</h3><p class="hint">保存先の確認、クラウド同期、家族共有の設定ができます。</p><button id="accountManage" class="outline full" type="button">アカウント・保存先を管理</button></section>
+      </div><div class="modal-foot"><button class="outline" data-close="settingsDialog" type="button">閉じる</button><button id="saveSettings" class="primary" type="button">設定を保存</button></div>
     </div>
   </dialog>
 
-  <dialog id="settingsDialog" class="dialog">
-    <form id="settingsForm" method="dialog">
-      <div class="dialog-head settings-dialog-head">
-        <strong>設定</strong>
-        <button class="icon-btn" value="cancel" type="submit" aria-label="閉じる">×</button>
+  <dialog id="accountDialog" class="modal" aria-labelledby="accountHeading"><div class="modal-shell">
+    <div class="modal-head"><h2 id="accountHeading">アカウント・保存先</h2><button class="icon-button" data-close="accountDialog" type="button" aria-label="閉じる">×</button></div>
+    <div class="modal-body">
+      <div id="accountStatus" class="account-status"></div>
+      <div id="cloudControls" class="hidden">
+        <section class="setting-section"><h3>使用する保存先</h3><div id="cloudScopes" class="cloud-scope-list"></div></section>
+        <section class="setting-section"><h3>家族共有</h3><p class="hint">共有グループを作成し、招待コードを家族に知らせてください。Ver.0.93のグループとは別のものです。</p>
+          <div class="inline-controls"><input id="groupName" placeholder="共有グループ名" maxlength="40"><button id="createCloudGroup" class="outline" type="button">作成</button></div>
+          <div class="inline-controls"><input id="groupCode" placeholder="招待コード" maxlength="12"><button id="joinCloudGroup" class="outline" type="button">参加</button></div>
+        </section>
+        <section class="setting-section"><h3>同期</h3><p id="cloudSyncDetail" class="hint"></p>
+          <button id="syncNow" class="outline full" type="button">同期を再試行</button>
+          <button id="loadCloudLatest" class="outline full" type="button">クラウドの最新版を読み込む</button>
+          <button id="preferLocalConflict" class="danger-outline full hidden" type="button">競合時：端末のデータで上書き</button>
+        </section>
+        <section class="setting-section"><h3>データの引き継ぎ</h3><button id="importGuestData" class="outline full" type="button">この端末のローカルデータを取り込む</button><p class="hint">空のクラウド保存先にのみ取り込めます。Ver.0.93からの引き継ぎは「データ管理 → インポート」からバックアップを選択してください。</p></section>
+        <button id="switchGuest" class="outline full" type="button">端末内保存へ切り替える</button>
+        <button id="signOut" class="outline full" type="button">ログアウト</button>
       </div>
+      <div id="guestControls" class="hidden"><p class="hint">端末内だけに保存されています。クラウド保存や家族共有を利用する場合はログインしてください。</p><button id="goCloud" class="primary full" type="button">ログイン・新規登録へ</button></div>
+      <div id="accountError" class="notice hidden" role="status"></div>
+    </div>
+    <div class="modal-foot"><button class="outline" data-close="accountDialog" type="button">閉じる</button></div>
+  </div></dialog>
 
-      <div class="settings-block" id="trialVersionSwitcher">
-        <div class="settings-title">画面切替（試験用）</div>
-        <a class="ghost backup-btn link-button" role="button" href="./v100/index.html">Ver.1.00 試験画面に切り替える</a>
-        <div class="template-note">試験画面では現在の商品情報を読み込みません。クラウドや家族共有にも接続しません。</div>
-      </div>
-
-      <div class="settings-block guide-settings-block">
-        <div class="settings-title">ヘルプ</div>
-        <a class="ghost backup-btn link-button" href="./guide.html">はじめに・使い方</a>
-      </div>
-
-      <div class="settings-block">
-        <div class="settings-title">消費税</div>
-        <div class="grid2">
-          <label>標準税率
-            <div class="suffix">
-              <input id="standardTax" type="text" inputmode="decimal">
-              <span>%</span>
-            </div>
-          </label>
-          <label>軽減税率
-            <div class="suffix">
-              <input id="reducedTax" type="text" inputmode="decimal">
-              <span>%</span>
-            </div>
-          </label>
+  <dialog id="groupEditDialog" class="modal v100-group-edit-dialog" aria-labelledby="groupEditHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="groupEditHeading">商品編集</h2><button type="button" class="icon-button" data-close="groupEditDialog" aria-label="閉じる">×</button></div>
+      <form id="groupEditForm"><div class="modal-body">
+        <div class="v100-group-edit-common">
+          <label>種類<input id="groupEditName" maxlength="80" required></label>
+          <label>よみがな<input id="groupEditReading" maxlength="80"></label>
+          <label>メーカー・商品名（任意）<input id="groupEditInfo" maxlength="80"></label>
+          <label>ラベル<select id="groupEditLabel"></select></label>
         </div>
-      </div>
-
-      <div class="settings-block">
-        <div class="settings-title">価格入力</div>
-        <label>初期状態
-          <select id="defaultPriceType">
-            <option value="inc">税込</option>
-            <option value="ex">税抜</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="settings-block">
-        <div class="settings-title">商品登録の初期値</div>
-        <label>登録する名前
-          <select id="registrationNameDefault">
-            <option value="product">商品名</option>
-            <option value="type">種類比較</option>
-          </select>
-        </label>
-        <div class="template-note">
-          商品追加を開いた時の初期選択として使用します。
-        </div>
-      </div>
-
-      <div class="settings-block">
-        <div class="settings-title">商品ラベル</div>
-        <p class="template-note">商品をラベルで分類し、一覧をタブで切り替えられます。</p>
-        <button id="btnManageLabels" class="ghost backup-btn" type="button">ラベル管理（追加・変更・並び替え）</button>
-      </div>
-
-      <div class="settings-block">
-        <div class="settings-title">データ</div>
-        <div class="stack">
-          <button id="btnUndoMergeInSettings" class="ghost backup-btn hidden" type="button">直前の商品結合を元に戻す</button>
-          <button id="btnExport" class="ghost backup-btn" type="button">バックアップを書き出す</button>
-          <button id="btnImport" class="ghost backup-btn" type="button">バックアップを読み込む</button>
-          <input id="importFile" class="hidden-file-input" type="file" accept="application/json,.json">
-          <div class="data-share-divider"><span>別の端末とのデータ共有</span></div>
-          <button id="btnShareData" class="ghost backup-btn" type="button">共有する商品を選ぶ</button>
-          <button id="btnMergeSharedData" class="ghost backup-btn" type="button">共有データを追加する</button>
-          <input id="sharedImportFile" class="hidden-file-input" type="file" accept="application/json,.json">
-          <div class="template-note">共有データは現在のデータを消さずに差分追加する。競合した項目だけ、どちらを残すか選べる。</div>
-        </div>
-      </div>
-
-      <div class="settings-block danger-zone">
-        <div class="settings-title">商品データ削除</div>
-        <div class="template-note">商品・店舗価格・変更履歴をすべて削除する。税率などの設定は残る。</div>
-        <button id="btnDeleteAllProducts" class="danger-button" type="button">全商品を削除</button>
-        <div id="deleteAllMessage" class="template-message"></div>
-      </div>
-
-      <div class="dialog-actions">
-        <button class="primary" value="default" type="submit">設定を保存</button>
-      </div>
-    </form>
+        <div class="v100-group-edit-list-head"><h3>店舗ごとの価格・容量</h3><button id="addGroupStore" type="button" class="outline small">＋ 店舗を追加</button></div>
+        <div id="groupStoreRows" class="v100-group-edit-rows"></div>
+        <p id="groupEditError" class="notice hidden" role="alert"></p>
+      </div><div class="modal-foot"><button type="button" class="outline" data-close="groupEditDialog">キャンセル</button><button class="primary" type="submit">変更を保存</button></div></form>
+    </div>
   </dialog>
-
-
-  <dialog id="historyDialog" class="dialog history-dialog">
-    <div class="history-panel">
-      <div class="dialog-head">
-        <div>
-          <strong>変更履歴</strong>
-          <div id="historyProductName" class="history-product-name"></div>
-        </div>
-        <button id="btnCloseHistory" class="icon-btn" type="button" aria-label="閉じる">×</button>
+  <dialog id="historyDialog" class="modal" aria-labelledby="historyHeading"><div class="modal-shell"><div class="modal-head"><h2 id="historyHeading">価格変更履歴</h2><button class="icon-button" type="button" data-close="historyDialog" aria-label="閉じる">×</button></div><div class="modal-body"><div id="historyContent" class="history-items"></div></div><div class="modal-foot"><button class="outline" type="button" data-close="historyDialog">閉じる</button></div></div></dialog>
+  <dialog id="labelManagerDialog" class="modal" aria-labelledby="labelManagerHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="labelManagerHeading">ラベル管理</h2><button class="icon-button" data-close="labelManagerDialog" aria-label="閉じる" type="button">×</button></div>
+      <div class="modal-body">
+        <div class="inline-controls"><input id="newLabel" maxlength="32" placeholder="ラベル名" aria-label="新しいラベル名"><button id="addLabel" class="outline" type="button">追加</button></div>
+        <p class="hint" id="labelCount"></p>
+        <div id="labelItems" class="label-manager-list"></div>
       </div>
-
-      <div class="history-note">価格変更履歴（結合した商品は過去分も保持）</div>
-
-      <div id="historyTableWrap" class="history-table-wrap">
-        <div class="history-grid history-head">
-          <span>更新日</span>
-          <span>店舗名</span>
-          <span>変更前価格</span>
-          <span>変更後価格</span>
-        </div>
-        <div id="historyList"></div>
-      </div>
-
-      <div id="historyEmpty" class="history-empty hidden">価格変更履歴はまだないよ。</div>
+      <div class="modal-foot"><button class="outline" data-close="labelManagerDialog" type="button">閉じる</button></div>
     </div>
   </dialog>
 
-  <dialog id="productMergeDialog" class="dialog product-merge-dialog">
-    <div class="product-merge-inner">
-      <div class="dialog-head settings-dialog-head"><strong id="productMergeTitle">同名商品の結合</strong><button id="btnCloseProductMerge" class="icon-btn" type="button" aria-label="閉じる">×</button></div>
-      <p id="productMergeExplanation" class="product-merge-help"></p>
-      <div id="productMergeSummary" class="product-merge-summary"></div>
-      <div id="productMergeConflicts" class="product-merge-conflicts"></div>
-      <p class="product-merge-help">結合直前のデータをこの端末に保存します。結合後に価格などを変更すると自動取り消しはできません。</p>
-      <div class="dialog-actions sticky-dialog-actions"><button id="btnCloseProductMergeSecondary" class="ghost" type="button">キャンセル</button><button id="btnConfirmProductMerge" class="ghost" type="button">確認して結合</button></div>
+  <dialog id="shareDialog" class="modal" aria-labelledby="shareHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="shareHeading">共有する商品を選ぶ</h2><button class="icon-button" data-close="shareDialog" aria-label="閉じる" type="button">×</button></div>
+      <div class="modal-body">
+        <input id="shareSearch" type="search" placeholder="商品名・店舗名で検索" aria-label="共有する商品の検索">
+        <div class="share-controls"><button id="shareAll" class="outline small" type="button">すべて選択</button><button id="shareNone" class="outline small" type="button">すべて解除</button><span id="shareCount" class="hint"></span></div>
+        <div id="shareProductItems" class="share-items"></div>
+      </div><div class="modal-foot"><button class="outline" data-close="shareDialog" type="button">キャンセル</button><button id="shareExport" class="primary" type="button">選択した商品を書き出す</button></div>
     </div>
   </dialog>
 
-  <dialog id="shareDialog" class="dialog share-dialog">
-    <form id="shareForm" method="dialog">
-      <div class="dialog-head settings-dialog-head">
-        <div><strong>別の端末に共有</strong><div class="field-hint">共有する商品をチェックしてファイルを渡す。</div></div>
-        <button id="btnCloseShare" class="icon-btn" type="button" aria-label="閉じる">×</button>
+  <dialog id="productDialog" class="modal product-modal" aria-labelledby="productHeading"><form id="productForm" class="modal-shell" novalidate>
+    <div class="modal-head"><h2 id="productHeading">商品登録</h2><button type="button" class="icon-button" data-close="productDialog" aria-label="閉じる">×</button></div>
+    <div id="registerTabs" class="registration-tabs" role="tablist" aria-label="商品登録の方法"><button id="tabSingle" class="registration-tab active" type="button" data-register-mode="single">個別登録</button><button id="tabBulk" class="registration-tab" type="button" data-register-mode="bulk">一括登録</button></div>
+    <div class="modal-body"><input id="editId" type="hidden"><div id="editItemSummary" class="edit-item-summary hidden" aria-live="polite"></div>
+      <div id="singleFields" class="field-grid">
+        <label class="full-row">種類<input id="itemName" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油"></label>
+        <label class="full-row">よみがな<input id="itemReading" autocomplete="off" maxlength="80" placeholder="例：さらだあぶら（並べ替え用）"></label>
+        <label class="full-row">メーカー・商品名（任意）<input id="itemInfo" data-suggest="info" autocomplete="off" maxlength="80" placeholder="例：日清キャノーラ油"></label>
+        <label>内容量<input id="itemAmount" type="number" min="0.001" step="any" inputmode="decimal" placeholder="例：900"></label>
+        <label>単位<input id="itemUnit" data-suggest="unit" autocomplete="off" maxlength="12" placeholder="単位" aria-label="単位（自由入力・登録済み候補あり）"></label>
+        <label class="full-row">店舗<input id="itemStore" data-suggest="store" autocomplete="off" maxlength="60" placeholder="例：アオキ"></label>
+        <label class="full-row">通常価格（円）<input id="itemPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="例：548"></label>
+        <label class="full-row">特売情報（任意）<textarea id="itemSpecial" data-suggest="special" maxlength="240" rows="2" placeholder="例：本日限り498円、2個で900円"></textarea></label>
+        <label>価格区分<select id="itemTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
+        <label>税率<select id="itemTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
+        <label class="full-row">ラベル<select id="itemLabel"><option value="">未分類</option></select></label>
       </div>
-      <div class="share-tools">
-        <input id="shareSearch" type="search" placeholder="商品を検索" autocomplete="off">
-        <div class="share-tool-buttons">
-          <button id="btnShareAll" class="ghost mini" type="button">すべて選択</button>
-          <button id="btnShareNone" class="ghost mini" type="button">すべて解除</button>
+      <div id="bulkFields" class="hidden">
+        <div class="bulk-common">
+          <label>店舗（共通）<input id="bulkStore" data-suggest="store" autocomplete="off" maxlength="60" placeholder="例：アオキ"></label>
+          <label>価格区分（共通）<select id="bulkTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
+          <label>税率（共通）<select id="bulkTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
         </div>
+        <div id="bulkRows" class="bulk-registration-rows"></div>
+        <button id="addBulkRow" class="outline full" type="button">＋商品を追加</button>
       </div>
-      <div id="shareSelectionSummary" class="template-summary"></div>
-      <div id="shareProductList" class="share-product-list"></div>
-      <div class="dialog-actions sticky-dialog-actions">
-        <button id="btnCreateShareFile" class="primary" type="button">選択した商品を共有</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="mergeDialog" class="dialog merge-dialog">
-    <form id="mergeForm" method="dialog">
-      <div class="dialog-head settings-dialog-head">
-        <div><strong>共有データを追加</strong><div class="field-hint">差分を確認してから取り込む。</div></div>
-        <button id="btnCloseMerge" class="icon-btn" type="button" aria-label="閉じる">×</button>
-      </div>
-      <div id="mergeSummary" class="merge-summary"></div>
-      <div id="mergeConflictTools" class="merge-conflict-tools hidden">
-        <span>競合だけ選択</span>
-        <button id="btnConflictsKeepCurrent" class="ghost mini" type="button">すべて現在を残す</button>
-        <button id="btnConflictsUseShared" class="ghost mini" type="button">すべて共有を使う</button>
-      </div>
-      <div id="mergeConflictList" class="merge-conflict-list"></div>
-      <div class="dialog-actions sticky-dialog-actions">
-        <button id="btnApplyMerge" class="primary" type="button">差分を追加</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="shelfChoiceDialog" class="dialog shelf-choice-dialog">
-    <div class="shelf-choice-dialog-inner">
-      <div class="shelf-choice-dialog-head">
-        <strong id="shelfChoiceDialogTitle">候補を選択</strong>
-        <button id="btnCloseShelfChoiceDialog" class="icon-btn shelf-choice-dialog-close" type="button" aria-label="閉じる">×</button>
-      </div>
-      <div id="shelfChoiceDialogList" class="shelf-choice-dialog-list"></div>
-      <div id="shelfChoiceDialogEmpty" class="shelf-choice-dialog-empty hidden"></div>
+      <p id="productCalculated" class="calc-result">種類・内容量・通常価格を入力してください。</p><p id="productError" class="error hidden" role="alert"></p>
     </div>
-  </dialog>
+    <div class="modal-foot"><button id="removeItem" class="danger-outline hidden" type="button">削除</button><button class="outline" type="button" data-close="productDialog">キャンセル</button><button id="saveProductBtn" class="primary" type="submit">保存</button></div>
+  </form></dialog>
+  <div id="suggestMenu" class="suggest-menu hidden" role="listbox" aria-label="登録済みの候補"></div>
 
-  <template id="productTemplate">
-    <article class="product-card">
-      <div class="product-summary-row">
-        <label class="bulk-check-wrap hidden">
-          <input class="bulk-check" type="checkbox" aria-label="一括店舗追加の対象に選択">
-        </label>
-        <button class="product-summary" type="button">
-          <span class="summary-main">
-            <span class="product-name"></span>
-            <span class="product-size"></span><span class="product-label-chip hidden"></span><span class="kind-duplicate-label hidden"></span>
-          </span>
-          <span class="best-wrap">
-            <span class="best-badge-slot best-low-slot"><span class="price-badge badge-low mini-badge best-list-badge"><span class="badge-icon">♛</span>最安</span></span>
-            <span class="best-store-name"></span>
-            <span class="best-price"></span>
-          </span>
-          <span class="chev">›</span>
-        </button>
-      </div>
-
-      <div class="product-detail hidden">
-        <div class="detail-toolbar">
-          <button class="btn-edit-product ghost mini" type="button">商品設定</button>
-          <button class="btn-history ghost mini" type="button">変更履歴</button>
-          <button class="btn-merge-kind ghost mini hidden" type="button">データを結合</button>
-          <button class="btn-undo-product-merge ghost mini hidden" type="button">結合を元に戻す</button>
-          <button class="btn-add-store primary mini" type="button">＋店舗</button>
-        </div>
-
-        <div class="store-scroll">
-          <div class="store-table">
-            <div class="store-list"></div>
-          </div>
-        </div>
-        <div class="product-edit-actions">
-          <button class="btn-delete-product-detail danger ghost" type="button">商品削除</button>
-          <button class="btn-cancel-product-edit ghost" type="button">キャンセル</button>
-          <button class="btn-save-product-edit primary" type="button">保存</button>
-        </div>
-      </div>
-    </article>
-  </template>
-
-  <template id="storeTemplate">
-    <div class="store-row">
-      <span class="best-mark" aria-hidden="true"></span>
-      <div class="st-store-cell">
-        <input class="st-store" type="text" maxlength="40" placeholder="店舗" aria-label="店舗">
-        <input class="st-product-info hidden" type="text" maxlength="80" placeholder="商品情報" aria-label="商品情報">
-        <div class="st-quantity-fields hidden">
-          <input class="st-amount" type="text" inputmode="decimal" placeholder="量" aria-label="量">
-          <select class="st-unit-select" aria-label="単位">
-            <option value="g">g</option><option value="ml">ml</option><option value="m">m</option>
-            <option value="個">個</option><option value="枚">枚</option><option value="粒">粒</option>
-            <option value="本">本</option><option value="袋">袋</option><option value="箱">箱</option>
-            <option value="パック">パック</option><option value="缶">缶</option><option value="瓶">瓶</option>
-          </select>
-        </div>
-      </div>
-      <span class="unit-input st-price-wrap"><input class="st-price" type="text" inputmode="decimal" placeholder="通常価格" aria-label="通常価格"><span class="input-unit-suffix">円</span></span>
-      <span class="unit-input st-sale-price-wrap"><input class="st-sale-price" type="text" inputmode="decimal" placeholder="安売価格" aria-label="安売価格（任意）"><span class="input-unit-suffix">円</span></span>
-      <select class="st-price-type" aria-label="税込・税抜">
-        <option value="inc">税込</option>
-        <option value="ex">税抜</option>
-      </select>
-      <select class="st-tax" aria-label="税率"></select>
-      <div class="st-result-cell">
-        <output class="st-price-result">-</output>
-        <output class="st-unit">-</output>
-        <output class="st-sale-result hidden"></output>
-      </div>
-      <button class="st-delete" type="button" aria-label="店舗行を削除">×</button>
-    </div>
-  </template>
-
-
-  <dialog id="addChoiceDialog" class="dialog compact-dialog">
-    <div class="simple-dialog-body">
-      <div class="dialog-head"><strong>商品を追加</strong><button id="btnCloseAddChoice" class="icon-btn" type="button" aria-label="閉じる">×</button></div>
-      <div class="add-choice-grid">
-        <button id="btnAddSingle" class="ghost add-choice-card" type="button"><strong>1件追加</strong><small>商品を1件ずつ登録</small></button>
-        <button id="btnAddBulkProducts" class="ghost add-choice-card" type="button"><strong>まとめて追加</strong><small>同じ店舗の商品を連続登録</small></button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog id="bulkAddDialog" class="dialog bulk-add-dialog">
-    <div class="bulk-add-shell">
-      <div class="dialog-head"><strong>まとめて追加</strong><button id="btnCloseBulkAdd" class="icon-btn" type="button" aria-label="閉じる">×</button></div>
-      <div class="bulk-common-grid">
-        <label>店舗<input id="bulkAddStore" type="text" maxlength="40" autocomplete="off"></label>
-        <label>税込/抜<select id="bulkAddPriceType"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
-        <label>税率<select id="bulkAddTax"></select></label>
-        <label>ラベル<select id="bulkAddLabel"><option value="">未分類</option></select></label>
-      </div>
-      <div class="bulk-kind-tabs" role="tablist" aria-label="登録方法">
-        <button id="bulkTabProduct" class="ghost active" type="button">商品名</button>
-        <button id="bulkTabType" class="ghost" type="button">種類比較</button>
-      </div>
-      <div class="bulk-add-note">横一列で入力。登録済みの候補があれば入力中に表示します。</div>
-      <div id="bulkAddRows" class="bulk-add-rows"></div>
-      <div class="bulk-add-actions">
-        <button id="btnBulkAddRow" class="ghost" type="button">＋行</button>
-        <button id="btnSaveBulkAdd" class="primary" type="button">一括保存</button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog id="accountDialog" class="dialog account-dialog">
-    <div class="simple-dialog-body">
-      <div class="dialog-head"><strong>アカウント</strong><button id="btnCloseAccount" class="icon-btn" type="button" aria-label="閉じる">×</button></div>
-      <div id="accountSignedOut">
-        <p class="account-lead">Googleアカウントを使うと、別の端末でも同じPriceLogを使えます。ログインしなくても今まで通りこの端末だけで使えます。</p>
-        <button id="btnGoogleLogin" class="primary account-main-btn" type="button">Googleで続ける</button>
-      </div>
-      <div id="accountSignedIn" class="hidden">
-        <div class="account-profile-row"><img id="accountDialogAvatar" class="account-profile-avatar" alt=""><div><strong id="accountDisplayName"></strong><small id="accountEmail"></small></div></div>
-        <div class="account-section">
-          <div class="account-section-title">使うデータ</div>
-          <button id="btnUsePersonalData" class="ghost account-scope-btn" type="button">自分だけ</button>
-          <div id="accountGroups" class="account-groups"></div>
-        </div>
-        <div class="account-section">
-          <div class="account-section-title">共有</div>
-          <div class="account-inline-form"><input id="newGroupName" type="text" maxlength="40" placeholder="共有名"><button id="btnCreateGroup" class="ghost" type="button">作成</button></div>
-          <div class="account-inline-form"><input id="joinInviteCode" type="text" maxlength="12" placeholder="招待コード"><button id="btnJoinGroup" class="ghost" type="button">参加</button></div>
-        </div>
-        <div id="accountMessage" class="account-message"></div>
-        <button id="btnLogout" class="ghost account-main-btn" type="button">ログアウト</button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog id="cloudMigrationDialog" class="dialog cloud-migration-dialog">
-    <div class="simple-dialog-body">
-      <div class="dialog-head"><strong>この端末のデータ</strong></div>
-      <p id="cloudMigrationText" class="account-lead"></p>
-      <div class="cloud-migration-actions">
-        <button id="btnCloudMigrationImport" class="primary" type="button">このアカウントに引き継ぐ</button>
-        <button id="btnCloudMigrationSkip" class="ghost" type="button">引き継がない</button>
-        <button id="btnCloudMigrationEmpty" class="ghost cloud-migration-empty hidden" type="button">このアカウントを空で開始</button>
-      </div>
-      <small class="cloud-migration-note">「引き継がない」は、このアカウントに保存されているクラウドデータだけを表示します。以前の不具合で別アカウントのデータが入った場合は「空で開始」で消去できます。</small>
-    </div>
-  </dialog>
-
-  <div id="cloudSyncBanner" class="cloud-sync-banner hidden" role="status" aria-live="polite"></div>
-
-  <div id="smartSuggestionBox" class="smart-suggestion-box hidden" role="listbox" popover="manual"></div>
-
-  <div id="saveToast" class="save-toast hidden" role="status" aria-live="polite">保存しました</div>
-
-  <script src="./config.js?v=0.93"></script>
-  <script src="./merge-core.js?v=0.93"></script>
-  <script src="./app.js?v=0.93"></script>
-  <script src="./cloud.js?v=0.93"></script>
-  <script src="./ads.js?v=0.93"></script>
+  <dialog id="confirmDeleteDialog" class="modal confirm-modal" aria-labelledby="confirmHeading"><div class="modal-shell"><div class="modal-head"><h2 id="confirmHeading">削除の確認</h2><button type="button" class="icon-button" data-close="confirmDeleteDialog" aria-label="閉じる">×</button></div><div class="modal-body"><p id="confirmDeleteText">表示中の商品情報を全て削除します。この操作は元に戻せません。削除してもよろしいですか？</p></div><div class="modal-foot"><button class="outline" data-close="confirmDeleteDialog" type="button">キャンセル</button><button id="confirmDelete" class="danger" type="button">削除する</button></div></div></dialog>
+  <div id="toast" class="toast hidden" role="status"></div>
 </body>
 </html>
