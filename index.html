@@ -8,15 +8,15 @@
   <link rel="apple-touch-icon" href="./icon-pricelog-v093.png">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://icgwnxppibsbiciuyvjg.supabase.co https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
-  <title>PriceLog Ver.1.00 Rev.23</title>
+  <title>PriceLog Ver.1.00 Rev.24</title>
   <link rel="stylesheet" href="./v100.css?v=1.00.23">
-  <script src="./cloud-v100.js?v=1.00.23" defer></script>
-  <script src="./v100.js?v=1.00.23" defer></script>
+  <script src="./cloud-v100.js?v=1.00.24" defer></script>
+  <script src="./v100.js?v=1.00.24" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
     <section class="auth-card">
-      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.23</small></div></div>
+      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.24</small></div></div>
       
       <div id="authStart" class="auth-step">
         <h1>利用方法を選択</h1>
@@ -64,7 +64,7 @@
 
   <div id="appShell" class="app-shell hidden">
     <header class="app-header">
-      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.23</small></div></div>
+      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.24</small></div></div>
       <div class="header-actions"><span id="syncStatus" class="sync-status" role="status"></span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
     </header>
     <div class="app-body">
@@ -177,6 +177,7 @@
         <div class="v100-group-edit-list-head"><h3>店舗ごとの価格・容量</h3><button id="addGroupStore" type="button" class="outline small">＋ 店舗を追加</button></div>
         <div id="groupStoreRows" class="v100-group-edit-rows"></div>
         <p id="groupEditError" class="notice hidden" role="alert"></p>
+        <button type="button" id="goMergeConflict" class="outline full hidden">既存の商品へ結合する</button>
       </div><div class="modal-foot"><button type="button" class="outline" data-close="groupEditDialog">キャンセル</button><button class="primary" type="submit">変更を保存</button></div></form>
     </div>
   </dialog>

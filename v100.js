@@ -992,6 +992,11 @@
   }
   // 商品（種類＋メーカー・商品名）単位の編集。店舗のIDと価格履歴は保持する。
   let groupEditIds=[];
+  let pendingGroupEditMerge=null;
+  function clearGroupEditMerge(){
+    pendingGroupEditMerge=null;
+    $('goMergeConflict').classList.add('hidden');
+  }
   function groupEditRows(){return [...$('groupStoreRows').querySelectorAll('[data-group-row]')];}
   function addGroupEditRow(p={}){
     const el=document.createElement('div');el.className='v100-group-edit-row';
@@ -1021,6 +1026,7 @@
     $('groupEditHeading').textContent=`商品編集：${representative.name}${representative.info?' '+representative.info:''}`;
     $('groupStoreRows').replaceChildren();products.forEach(addGroupEditRow);
     $('groupEditError').classList.add('hidden');
+    clearGroupEditMerge();
     $('groupEditDialog').showModal();
   }
   function saveGroupEdit(e){
@@ -1032,8 +1038,15 @@
     const original=state.products.filter(p=>groupEditIds.includes(p.id));
     if(!original.length)return error('元の商品が見つかりません。もう一度開いてください。');
     const newIdentity=`${normalize(name)}\u0000${normalize(info)}`;
-    if(state.products.some(p=>!groupEditIds.includes(p.id)&&productIdentity(p)===newIdentity))
-      return error('同じ種類・メーカーの商品が既にあります。重複を避けるため、編集では別の商品に統合できません。');
+    const duplicate=state.products.find(p=>!groupEditIds.includes(p.id)&&productIdentity(p)===newIdentity);
+    if(duplicate){
+      pendingGroupEditMerge={sourceId:original[0].id,targetId:duplicate.id,desiredIdentity:newIdentity};
+      const targetLabel=productDisplayName(duplicate);
+      $('goMergeConflict').textContent=`「${targetLabel}」へ結合する`;
+      $('goMergeConflict').classList.remove('hidden');
+      return error('同じ種類・メーカーの商品が既にあります。重複登録を避けるため、そのままの名前では保存できません。下のボタンから既存の商品へ結合できます。※編集画面で変更中の店舗・価格などは結合前に保存されません。');
+    }
+    clearGroupEditMerge();
     const entries=[];const unique=new Set();
     for(const element of rows){
       const get=field=>element.querySelector(`[data-ge="${field}"]`)?.value??'';
@@ -1125,7 +1138,7 @@
       '結合先の商品を選択してください。';
     $('confirmMerge').disabled=!target||!source.length;
   }
-  function openMergeProduct(id){
+  function openMergeProduct(id,preferredTargetId=''){
     const representative=state.products.find(p=>p.id===id);if(!representative)return;
     mergeSourceIdentity=productIdentity(representative);
     const options=mergeCandidates();
@@ -1133,7 +1146,10 @@
     $('mergeSourceLabel').textContent=productDisplayName(representative);
     $('mergeDestination').innerHTML='<option value="">結合先を選んでください</option>'+options.map(rows=>
       `<option value="${html(rows[0].id)}">${html(productDisplayName(rows[0]))}（${rows.length}件）</option>`).join('');
-    $('mergeDestination').value='';renderMergePreview();$('mergeProductDialog').showModal();
+    const preferred=state.products.find(p=>p.id===preferredTargetId);
+    const candidate=preferred&&options.find(rows=>productIdentity(rows[0])===productIdentity(preferred));
+    $('mergeDestination').value=candidate?candidate[0].id:'';
+    renderMergePreview();$('mergeProductDialog').showModal();
   }
   function confirmProductMerge(){
     const {source,target,destination,collisions}=mergeSelection();
@@ -1324,6 +1340,25 @@
   $('mergeDestination').addEventListener('change',renderMergePreview);
   $('confirmMerge').addEventListener('click',confirmProductMerge);
   $('groupEditForm').addEventListener('submit',saveGroupEdit);
+  // 既存商品の名称に変えた場合、編集では上書きせず、安全な結合操作へ移る。
+  $('goMergeConflict').addEventListener('click',()=>{
+    const pending=pendingGroupEditMerge;
+    if(!pending)return;
+    const currentIdentity=`${normalize($('groupEditName').value.trim())}\u0000${normalize($('groupEditInfo').value.trim())}`;
+    const source=state.products.find(p=>p.id===pending.sourceId);
+    const destination=state.products.find(p=>p.id===pending.targetId);
+    if(currentIdentity!==pending.desiredIdentity||!source||!destination||
+       productIdentity(destination)!==pending.desiredIdentity||!groupEditIds.includes(source.id)){
+      clearGroupEditMerge();
+      const el=$('groupEditError');el.textContent='商品情報が変わりました。もう一度「変更を保存」を押してください。';el.classList.remove('hidden');
+      return;
+    }
+    if(!confirm('既存の商品への結合画面を開きます。\n編集中の価格・容量・店舗などの未保存変更は反映されません。結合元の現在の登録データを引き継ぎます。続けますか？'))return;
+    clearGroupEditMerge();
+    $('groupEditDialog').close();
+    openMergeProduct(source.id,destination.id);
+  });
+  for(const id of ['groupEditName','groupEditInfo'])$(id).addEventListener('input',clearGroupEditMerge);
   $('addGroupStore').addEventListener('click',()=>addGroupEditRow());
   $('groupStoreRows').addEventListener('click',e=>{
     const b=e.target.closest('[data-remove-group-row]');if(!b)return;
