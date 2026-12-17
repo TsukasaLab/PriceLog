@@ -1,8 +1,8 @@
-/* PriceLog Ver.1.00 Rev.22 official root PWA. Replaces the former v0.93 root worker. */
-const VERSION='pricelog-v100-root-rev22-20261216';
+/* PriceLog Ver.1.00 Rev.23 official root PWA. Replaces the former v0.93 root worker. */
+const VERSION='pricelog-v100-root-rev23-20261217';
 const APP_ROOT='/PriceLog/';
-const ASSETS=['./','./index.html','./v100.css?v=1.00.22','./cloud-v100.js?v=1.00.22',
-  './v100.js?v=1.00.22','./guide.html','./manifest.webmanifest','./icon-pricelog-v093.png','./icon-512.png'];
+const ASSETS=['./','./index.html','./v100.css?v=1.00.23','./cloud-v100.js?v=1.00.23',
+  './v100.js?v=1.00.23','./guide.html','./manifest.webmanifest','./icon-pricelog-v093.png','./icon-512.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
 });

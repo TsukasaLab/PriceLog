@@ -457,7 +457,7 @@
       </div>
       <div class="v093-store-value"><strong>${price===null?'未登録':yen(price)+'円'}</strong>
         <small>${html(unitPrice(row))}</small></div>
-      <div class="v093-store-actions"><button type="button" data-memo="${html(row.id)}">メモに追加</button></div>
+      <div class="v093-store-actions"><button type="button" data-memo="${html(row.id)}">メモに追加</button><button type="button" class="v100-danger-link" data-delete-store="${html(row.id)}" aria-label="${html(row.store||'店舗未入力')}の価格記録を削除">店舗記録を削除</button></div>
     </div>`;
   }
   function manufacturerSection(group){
@@ -475,6 +475,8 @@
       </div><div class="v100-product-actions">
         <button type="button" data-edit-group="${html(records[0].id)}" aria-label="${html(info||records[0].name)}を編集">編集</button>
         <button type="button" data-history-group="${html(records[0].id)}" aria-label="${html(info||records[0].name)}の価格履歴">履歴</button>
+        <button type="button" data-merge-group="${html(records[0].id)}" aria-label="${html(info||records[0].name)}を他の商品に結合">結合</button>
+        <button type="button" class="v100-danger-link" data-delete-group="${html(records[0].id)}" aria-label="${html(info||records[0].name)}をすべて削除">商品削除</button>
       </div></div>
       <div class="v100-store-list">${leading}${extra}</div>
     </section>`;
@@ -1059,15 +1061,114 @@
     const p=state.products.find(x=>x.id===id);if(!p)return;
     const rows=state.products.filter(x=>productIdentity(x)===productIdentity(p));
     const events=rows.flatMap(row=>[
-      ...(row.history||[]).map(h=>({at:h.at,before:h.before,after:h.after,store:h.store||row.store,amount:row.amount,unit:row.unit})),
-      ...(row.legacyHistory||[]).map(h=>({at:h.updatedAt,before:h.beforePrice,after:h.afterPrice,store:h.store||row.store,amount:row.amount,unit:row.unit}))
+      ...(row.history||[]).map(h=>({at:h.at,before:h.before,after:h.after,store:h.store||row.store,amount:row.amount,unit:row.unit,note:h.note||''})),
+      ...(row.legacyHistory||[]).map(h=>({at:h.updatedAt,before:h.beforePrice,after:h.afterPrice,store:h.store||row.store,amount:row.amount,unit:row.unit,note:h.note||''}))
     ]).sort((a,b)=>str(b.at).localeCompare(str(a.at)));
     $('historyHeading').textContent=`価格変更履歴：${p.name}${p.info?' '+p.info:''}`;
     $('historyContent').innerHTML=events.length?events.map(h=>`<div class="history-row">
       <small>${html(str(h.at).slice(0,10))} ・ ${html(h.store)} ・ ${html(yen(h.amount))}${html(h.unit)}</small>
-      <b>${h.before==null?'未設定':html(h.before)+'円'} → ${h.after==null?'未設定':html(h.after)+'円'}</b></div>`).join(''):'<p class="hint">価格変更履歴はありません。</p>';
+      <b>${h.before==null?'未設定':html(h.before)+'円'} → ${h.after==null?'未設定':html(h.after)+'円'}</b>${h.note?`<small class="v100-history-note">${html(h.note)}</small>`:''}</div>`).join(''):'<p class="hint">価格変更履歴はありません。</p>';
     $('historyDialog').showModal();
   }
+  // Rev.23: 店舗記録だけの削除。最後の1件は商品自体が消えることを明示する。
+  const productDisplayName=p=>[p?.name,p?.info].filter(Boolean).join(' ');
+  function detachMemoLinks(ids){
+    const gone=new Set(ids);
+    state.memoItems.forEach(m=>{if(gone.has(m.productId))m.productId='';});
+  }
+  function deleteStoreRecord(id){
+    const record=state.products.find(p=>p.id===id);if(!record)return toast('店舗記録が見つかりません。');
+    const group=state.products.filter(p=>productIdentity(p)===productIdentity(record));
+    const last=group.length===1;
+    askDelete(`「${productDisplayName(record)}」の「${record.store||'店舗未入力'}／${yen(record.amount)}${record.unit}／${actualPrice(record)===null?'価格未登録':yen(actualPrice(record))+'円'}」の店舗記録を削除します。${last?'最後の店舗記録のため、この商品自体も一覧から削除されます。':'ほかの店舗記録は残ります。'}価格履歴は削除され、買い物メモは独立したメモとして残ります。よろしいですか？`,()=>{
+      if(!state.products.some(p=>p.id===id))return toast('削除対象が見つかりません。');
+      state.products=state.products.filter(p=>p.id!==id);
+      detachMemoLinks([id]);save();renderAll();toast(last?'商品を削除しました。':'店舗記録を削除しました。');
+    });
+  }
+  // Rev.23: 「種類＋メーカー・商品名」を一つの商品として削除する。
+  function deleteProductGroup(id){
+    const record=state.products.find(p=>p.id===id);if(!record)return toast('商品が見つかりません。');
+    const identity=productIdentity(record),group=state.products.filter(p=>productIdentity(p)===identity);
+    askDelete(`「${productDisplayName(record)}」を商品ごと削除します。${group.length}件の店舗・容量の記録と価格履歴が消えます。ほかの商品は削除しません。買い物メモは独立したメモとして残ります。よろしいですか？`,()=>{
+      const removed=state.products.filter(p=>productIdentity(p)===identity);
+      state.products=state.products.filter(p=>productIdentity(p)!==identity);
+      detachMemoLinks(removed.map(p=>p.id));save();renderAll();toast('商品を削除しました。');
+    });
+  }
+  // 同一店舗・同一換算数量のレコードを衝突と判定。別容量や別単位は残す。
+  function mergeRowKey(p){
+    const basis=unitBasis(p.amount,p.unit);
+    return `${normalize(p.store)}\u0000${basis?.key||normalize(p.unit)}\u0000${basis?.quantity||p.amount}`;
+  }
+  let mergeSourceIdentity='';
+  function mergeCandidates(){
+    const map=new Map();
+    for(const row of state.products){
+      const key=productIdentity(row);if(key===mergeSourceIdentity)continue;
+      if(!map.has(key))map.set(key,[]);map.get(key).push(row);
+    }
+    return [...map.values()].sort((a,b)=>compareJapanese(productDisplayName(a[0]),productDisplayName(b[0])));
+  }
+  function mergeSelection(){
+    const target=state.products.find(p=>p.id===$('mergeDestination').value);
+    const source=state.products.filter(p=>productIdentity(p)===mergeSourceIdentity);
+    const destination=target?state.products.filter(p=>productIdentity(p)===productIdentity(target)):[];
+    const keys=new Set(destination.map(mergeRowKey));
+    const collisions=source.filter(p=>keys.has(mergeRowKey(p))).length;
+    return {source,target,destination,collisions};
+  }
+  function renderMergePreview(){
+    const {source,target,destination,collisions}=mergeSelection();
+    $('mergePreview').textContent=target&&source.length?
+      `結合元：${productDisplayName(source[0])}（${source.length}記録）\n結合先：${productDisplayName(target)}（${destination.length}記録）\n重複する店舗・容量：${collisions}件\n${collisions?'重複分は結合先の現在価格を優先し、結合元の価格と履歴は「履歴」に残します。':'すべての店舗記録を結合先に追加します。'}`:
+      '結合先の商品を選択してください。';
+    $('confirmMerge').disabled=!target||!source.length;
+  }
+  function openMergeProduct(id){
+    const representative=state.products.find(p=>p.id===id);if(!representative)return;
+    mergeSourceIdentity=productIdentity(representative);
+    const options=mergeCandidates();
+    if(!options.length)return toast('結合先の商品がありません。先に結合先を登録してください。');
+    $('mergeSourceLabel').textContent=productDisplayName(representative);
+    $('mergeDestination').innerHTML='<option value="">結合先を選んでください</option>'+options.map(rows=>
+      `<option value="${html(rows[0].id)}">${html(productDisplayName(rows[0]))}（${rows.length}件）</option>`).join('');
+    $('mergeDestination').value='';renderMergePreview();$('mergeProductDialog').showModal();
+  }
+  function confirmProductMerge(){
+    const {source,target,destination,collisions}=mergeSelection();
+    if(!target||!source.length||productIdentity(target)===mergeSourceIdentity)return;
+    const label=`「${productDisplayName(source[0])}」 → 「${productDisplayName(target)}」`;
+    askConfirm('商品の結合',`${label}に結合します。${source.length}件の記録を移動し、${collisions}件の重複店舗・容量は結合先の価格を残します。結合元の現在価格と履歴は結合先の「履歴」に記録します。結合後は元の商品を単独では元に戻せません。よろしいですか？`,'結合する',()=>{
+      // 確認時に再検証。共有中の別端末から同期で変わっていたら中断。
+      const refreshed=mergeSelection();
+      if(!refreshed.target||!refreshed.source.length||productIdentity(refreshed.target)===mergeSourceIdentity){toast('商品情報が変わったため結合を中止しました。');return;}
+      const destinationRows=refreshed.destination;
+      const destMap=new Map(destinationRows.map(p=>[mergeRowKey(p),p]));
+      const moved=[],remapped=new Map();
+      for(const original of refreshed.source){
+        const dup=destMap.get(mergeRowKey(original));
+        if(dup){
+          const note=`結合元「${productDisplayName(original)}」`;
+          dup.history=[...(dup.history||[]),...(original.history||[]).map(h=>({...h,note:[h.note,note].filter(Boolean).join(' / ')})),
+            ...(original.price===''?[]:[{at:original.updatedAt||timestamp(),before:null,after:original.price,store:original.store,note:note+'の登録価格'}])];
+          dup.legacyHistory=[...(dup.legacyHistory||[]),...(original.legacyHistory||[]).map(h=>({...h,note:[h.note,note].filter(Boolean).join(' / ')}))];
+          dup.updatedAt=timestamp();
+          remapped.set(original.id,dup.id);
+        }else{
+          moved.push({...original,name:refreshed.target.name,reading:refreshed.target.reading,info:refreshed.target.info,labelId:refreshed.target.labelId});
+          destMap.set(mergeRowKey(original),moved[moved.length-1]);
+        }
+      }
+      const removeIds=new Set(refreshed.source.map(p=>p.id));
+      state.products=[...state.products.filter(p=>!removeIds.has(p.id)),...moved];
+      state.memoItems.forEach(m=>{if(remapped.has(m.productId))m.productId=remapped.get(m.productId);});
+      // 既存のメモの購入済み状態・店名等は維持。重複は勝手に削除しない。
+      listFilterByKind.clear();save();renderAll();$('mergeProductDialog').close();
+      toast(`商品を結合しました（${refreshed.source.length}件、重複${refreshed.collisions}件）。`);
+    });
+  }
+
   function openHistory(id){
     const p=state.products.find(x=>x.id===id);if(!p)return;
     const list=[...(p.history||[]).map(x=>({at:x.at,before:x.before,after:x.after,store:x.store})),
@@ -1169,16 +1270,19 @@
   };
   $('bulkRows').addEventListener('input',updateBulk);$('bulkRows').addEventListener('change',updateBulk);
   document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
-  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog','labelManagerDialog','shareDialog','accountDialog','historyDialog','groupEditDialog']){
+  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog','labelManagerDialog','shareDialog','accountDialog','historyDialog','groupEditDialog','mergeProductDialog']){
     $(id).addEventListener('click',e=>{if(e.target===$(id))$(id).close();});
     $(id).addEventListener('close',closeSuggestions);
   }
   document.addEventListener('click',e=>{
-    const el=e.target.closest('[data-nav],[data-jump],[data-edit-group],[data-history-group],[data-edit],[data-history],[data-memo],[data-check],[data-remove-memo],[data-label-delete]');if(!el)return;
+    const el=e.target.closest('[data-nav],[data-jump],[data-edit-group],[data-history-group],[data-merge-group],[data-delete-group],[data-delete-store],[data-edit],[data-history],[data-memo],[data-check],[data-remove-memo],[data-label-delete]');if(!el)return;
     if(el.dataset.nav){showPage(el.dataset.nav);return;}
     if(el.dataset.jump){showPage(el.dataset.jump);return;}
     if(el.dataset.editGroup){openGroupEdit(el.dataset.editGroup);return;}
     if(el.dataset.historyGroup){openGroupHistory(el.dataset.historyGroup);return;}
+    if(el.dataset.mergeGroup){openMergeProduct(el.dataset.mergeGroup);return;}
+    if(el.dataset.deleteGroup){deleteProductGroup(el.dataset.deleteGroup);return;}
+    if(el.dataset.deleteStore){deleteStoreRecord(el.dataset.deleteStore);return;}
     if(el.dataset.edit){openAdd(el.dataset.edit);return;}
     if(el.dataset.history){openHistory(el.dataset.history);return;}
     if(el.dataset.memo){addMemoProduct(el.dataset.memo);return;}
@@ -1217,6 +1321,8 @@
       });
     }else expandedKindNames.delete(el.dataset.kindKey);
   },true);
+  $('mergeDestination').addEventListener('change',renderMergePreview);
+  $('confirmMerge').addEventListener('click',confirmProductMerge);
   $('groupEditForm').addEventListener('submit',saveGroupEdit);
   $('addGroupStore').addEventListener('click',()=>addGroupEditRow());
   $('groupStoreRows').addEventListener('click',e=>{

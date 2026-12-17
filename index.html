@@ -8,15 +8,15 @@
   <link rel="apple-touch-icon" href="./icon-pricelog-v093.png">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://icgwnxppibsbiciuyvjg.supabase.co https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
-  <title>PriceLog Ver.1.00 Rev.22</title>
-  <link rel="stylesheet" href="./v100.css?v=1.00.22">
-  <script src="./cloud-v100.js?v=1.00.22" defer></script>
-  <script src="./v100.js?v=1.00.22" defer></script>
+  <title>PriceLog Ver.1.00 Rev.23</title>
+  <link rel="stylesheet" href="./v100.css?v=1.00.23">
+  <script src="./cloud-v100.js?v=1.00.23" defer></script>
+  <script src="./v100.js?v=1.00.23" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
     <section class="auth-card">
-      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.22</small></div></div>
+      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.23</small></div></div>
       
       <div id="authStart" class="auth-step">
         <h1>利用方法を選択</h1>
@@ -64,7 +64,7 @@
 
   <div id="appShell" class="app-shell hidden">
     <header class="app-header">
-      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.22</small></div></div>
+      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.23</small></div></div>
       <div class="header-actions"><span id="syncStatus" class="sync-status" role="status"></span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
     </header>
     <div class="app-body">
@@ -178,6 +178,18 @@
         <div id="groupStoreRows" class="v100-group-edit-rows"></div>
         <p id="groupEditError" class="notice hidden" role="alert"></p>
       </div><div class="modal-foot"><button type="button" class="outline" data-close="groupEditDialog">キャンセル</button><button class="primary" type="submit">変更を保存</button></div></form>
+    </div>
+  </dialog>
+  <dialog id="mergeProductDialog" class="modal v100-merge-dialog" aria-labelledby="mergeHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="mergeHeading">商品を結合</h2><button type="button" class="icon-button" data-close="mergeProductDialog" aria-label="閉じる">×</button></div>
+      <div class="modal-body">
+        <p class="hint">誤って登録した商品を、既存の別の商品にまとめます。価格履歴や買い物メモを可能な限り維持します。</p>
+        <label class="v100-merge-field">結合元の商品<strong id="mergeSourceLabel"></strong></label>
+        <label class="v100-merge-field">結合先の商品<select id="mergeDestination"></select></label>
+        <div id="mergePreview" class="v100-merge-preview" role="status"></div>
+        <p class="hint">結合先の「種類・よみがな・メーカー・商品名・ラベル」を採用します。既に存在する同一店舗・同一容量のレコードは結合先の現在価格を優先します。</p>
+      </div>
+      <div class="modal-foot"><button type="button" class="outline" data-close="mergeProductDialog">キャンセル</button><button type="button" class="primary" id="confirmMerge" disabled>結合する</button></div>
     </div>
   </dialog>
   <dialog id="historyDialog" class="modal" aria-labelledby="historyHeading"><div class="modal-shell"><div class="modal-head"><h2 id="historyHeading">価格変更履歴</h2><button class="icon-button" type="button" data-close="historyDialog" aria-label="閉じる">×</button></div><div class="modal-body"><div id="historyContent" class="history-items"></div></div><div class="modal-foot"><button class="outline" type="button" data-close="historyDialog">閉じる</button></div></div></dialog>

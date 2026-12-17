@@ -645,3 +645,22 @@ button.outline:hover,.choice-button:hover{background:#e9f3ec;border-color:#5b996
   #pageProducts .v100-preview-value .v093-best-price{font-size:12px}
   #pageProducts .v100-preview-value .v093-best-unit{font-size:9px}
 }
+
+/* Ver.1.00 Rev.23: 商品削除（店舗記録・商品全体）／誤登録の結合 */
+#pageProducts .v100-product-actions{flex-wrap:wrap;justify-content:flex-end;max-width:min(54%,280px)}
+#pageProducts .v100-product-actions .v100-danger-link,
+#pageProducts .v093-store-actions .v100-danger-link{color:#a33e38;border-color:#e1b7b2;background:#fff9f8}
+#pageProducts .v093-store-actions{flex-wrap:wrap;justify-content:flex-end}
+#pageProducts .v093-store-actions button{font-size:10px}
+.v100-merge-dialog .modal-shell{width:min(530px,calc(100vw - 20px));max-height:88vh}
+.v100-merge-dialog .modal-body{overflow-y:auto;max-height:65vh}
+.v100-merge-field{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;margin:12px 0}
+.v100-merge-field strong{font-size:15px;color:#284c33}
+.v100-merge-field select{width:100%;height:40px;border:1px solid #b5cab8;border-radius:7px;padding:6px;background:#fff;color:#233e2c}
+.v100-merge-preview{white-space:pre-line;background:#f5f9f5;border:1px solid #d3e1d6;border-radius:8px;padding:11px;font-size:12px;line-height:1.7;color:#355b3f}
+.v100-history-note{display:block;color:#77613b;font-size:11px;margin-top:3px}
+@media(max-width:430px){
+  #pageProducts .v100-manufacturer-head{grid-template-columns:minmax(0,1fr);gap:5px}
+  #pageProducts .v100-product-actions{max-width:none;justify-content:flex-end}
+  #pageProducts .v100-product-actions button{min-height:28px;padding:4px 7px}
+}
