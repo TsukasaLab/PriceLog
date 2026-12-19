@@ -6,17 +6,18 @@
   <meta name="theme-color" content="#f5f6f3">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-pricelog-v093.png">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://icgwnxppibsbiciuyvjg.supabase.co https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://icgwnxppibsbiciuyvjg.supabase.co wss://icgwnxppibsbiciuyvjg.supabase.co https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
-  <title>PriceLog Ver.1.00 Rev.24</title>
-  <link rel="stylesheet" href="./v100.css?v=1.00.23">
-  <script src="./cloud-v100.js?v=1.00.24" defer></script>
-  <script src="./v100.js?v=1.00.24" defer></script>
+  <title>PriceLog Ver.1.00 Rev.25</title>
+  <link rel="stylesheet" href="./v100.css?v=1.00.25">
+  <script src="./cloud-v100.js?v=1.00.25" defer></script>
+  <script src="./sync-v100.js?v=1.00.25" defer></script>
+  <script src="./v100.js?v=1.00.25" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
     <section class="auth-card">
-      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.24</small></div></div>
+      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.25</small></div></div>
       
       <div id="authStart" class="auth-step">
         <h1>利用方法を選択</h1>
@@ -64,7 +65,7 @@
 
   <div id="appShell" class="app-shell hidden">
     <header class="app-header">
-      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.24</small></div></div>
+      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.25</small></div></div>
       <div class="header-actions"><span id="syncStatus" class="sync-status" role="status"></span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
     </header>
     <div class="app-body">
@@ -127,6 +128,7 @@
         <section class="setting-section"><h3>価格入力</h3><label>初期状態<select id="defaultPriceType"><option value="inc">税込</option><option value="ex">税抜</option></select></label></section>
         <section class="setting-section"><h3>商品登録</h3><label>初期状態<select id="defaultKind"><option value="single">個別登録</option><option value="bulk">一括登録</option></select></label></section>
         <section class="setting-section"><h3>商品ラベル</h3><button id="manageLabels" class="outline full" type="button">ラベル管理（追加・変更・並び替え）</button></section>
+        <section class="setting-section"><h3>商品名の別名</h3><button id="manageAliases" class="outline full" type="button">別名の確認・削除</button></section>
         <section class="setting-section"><h3>データ管理</h3>
           <div class="setting-button-stack"><button id="exportBackup" class="outline full" type="button">エクスポート</button><button id="importBackup" class="outline full" type="button">インポート</button><button id="importTrialData" class="outline full hidden" type="button">以前の試験版データを引き継ぐ</button></div>
           <input id="backupFileInput" class="hidden" type="file" accept=".json,application/json">
@@ -151,7 +153,8 @@
           <div class="inline-controls"><input id="groupCode" placeholder="招待コード" maxlength="12"><button id="joinCloudGroup" class="outline" type="button">参加</button></div>
         </section>
         <section class="setting-section"><h3>同期</h3><p id="cloudSyncDetail" class="hint"></p>
-          <button id="syncNow" class="outline full" type="button">同期を再試行</button>
+          <button id="syncNow" class="outline full" type="button">今すぐ同期</button>
+          <button id="resolveSyncConflict" class="primary full hidden" type="button">競合した商品の内容を確認</button>
           <button id="loadCloudLatest" class="outline full" type="button">クラウドの最新版を読み込む</button>
           <button id="preferLocalConflict" class="danger-outline full hidden" type="button">競合時：端末のデータで上書き</button>
         </section>
@@ -218,18 +221,18 @@
   <dialog id="productDialog" class="modal product-modal" aria-labelledby="productHeading"><form id="productForm" class="modal-shell" novalidate>
     <div class="modal-head"><h2 id="productHeading">商品登録</h2><button type="button" class="icon-button" data-close="productDialog" aria-label="閉じる">×</button></div>
     <div id="registerTabs" class="registration-tabs" role="tablist" aria-label="商品登録の方法"><button id="tabSingle" class="registration-tab active" type="button" data-register-mode="single">個別登録</button><button id="tabBulk" class="registration-tab" type="button" data-register-mode="bulk">一括登録</button></div>
-    <div class="modal-body"><input id="editId" type="hidden"><div id="editItemSummary" class="edit-item-summary hidden" aria-live="polite"></div>
+    <div class="modal-body"><p id="registrationSyncStatus" class="hint registration-sync" role="status"></p><input id="editId" type="hidden"><div id="editItemSummary" class="edit-item-summary hidden" aria-live="polite"></div>
       <div id="singleFields" class="field-grid">
+        <label class="full-row">店舗<input id="itemStore" data-suggest="store" autocomplete="off" maxlength="60" placeholder="例：アオキ"></label>
+        <label>価格区分<select id="itemTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
+        <label>税率<select id="itemTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
         <label class="full-row">種類<input id="itemName" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油"></label>
         <label class="full-row">よみがな<input id="itemReading" autocomplete="off" maxlength="80" placeholder="例：さらだあぶら（並べ替え用）"></label>
         <label class="full-row">メーカー・商品名（任意）<input id="itemInfo" data-suggest="info" autocomplete="off" maxlength="80" placeholder="例：日清キャノーラ油"></label>
         <label>内容量<input id="itemAmount" type="number" min="0.001" step="any" inputmode="decimal" placeholder="例：900"></label>
         <label>単位<input id="itemUnit" data-suggest="unit" autocomplete="off" maxlength="12" placeholder="単位" aria-label="単位（自由入力・登録済み候補あり）"></label>
-        <label class="full-row">店舗<input id="itemStore" data-suggest="store" autocomplete="off" maxlength="60" placeholder="例：アオキ"></label>
         <label class="full-row">通常価格（円）<input id="itemPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="例：548"></label>
         <label class="full-row">特売情報（任意）<textarea id="itemSpecial" data-suggest="special" maxlength="240" rows="2" placeholder="例：本日限り498円、2個で900円"></textarea></label>
-        <label>価格区分<select id="itemTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
-        <label>税率<select id="itemTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
         <label class="full-row">ラベル<select id="itemLabel"><option value="">未分類</option></select></label>
       </div>
       <div id="bulkFields" class="hidden">
@@ -245,6 +248,25 @@
     </div>
     <div class="modal-foot"><button id="removeItem" class="danger-outline hidden" type="button">削除</button><button class="outline" type="button" data-close="productDialog">キャンセル</button><button id="saveProductBtn" class="primary" type="submit">保存</button></div>
   </form></dialog>
+  <dialog id="aliasChoiceDialog" class="modal confirm-modal" aria-labelledby="aliasChoiceHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="aliasChoiceHeading">類似する商品名があります</h2><button id="aliasCancel" class="icon-button" type="button" aria-label="閉じる">×</button></div>
+      <div class="modal-body alias-choice-body"><p>今回の入力：<b id="aliasInputName"></b></p><label>登録済みの商品名<select id="aliasCandidate"></select></label><p class="hint">既存の商品名で登録すると、入力した名称が別名として保存されます。違う商品なら別の商品として登録してください。</p>
+      <button id="aliasUseExisting" type="button" class="primary full">既存の商品名で登録</button>
+      <button id="aliasUseSeparate" type="button" class="outline full">別の商品として登録</button></div>
+    </div>
+  </dialog>
+  <dialog id="aliasManagerDialog" class="modal" aria-labelledby="aliasManagerHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="aliasManagerHeading">商品名の別名</h2><button type="button" class="icon-button" data-close="aliasManagerDialog" aria-label="閉じる">×</button></div>
+      <div class="modal-body"><p class="hint">登録した別名と統一先の商品名を確認できます。別名を削除しても商品や価格履歴は残ります。</p><div id="aliasItems" class="alias-manager-list"></div></div>
+      <div class="modal-foot"><button class="outline" type="button" data-close="aliasManagerDialog">閉じる</button></div>
+    </div>
+  </dialog>
+  <dialog id="syncConflictDialog" class="modal" aria-labelledby="syncConflictHeading">
+    <div class="modal-shell"><div class="modal-head"><h2 id="syncConflictHeading">同期競合の確認</h2><button type="button" class="icon-button" data-close="syncConflictDialog" aria-label="閉じる">×</button></div>
+      <div class="modal-body"><p class="hint">同時に変更された箇所だけを確認します。別の商品など競合しない変更は両方残ります。価格が異なる同時登録では選ばなかった価格も価格履歴に残します。</p><div id="syncConflictItems"></div><p id="syncConflictError" class="error hidden" role="alert"></p></div>
+      <div class="modal-foot"><button class="outline" type="button" data-close="syncConflictDialog">キャンセル</button><button id="applySyncConflict" class="primary" type="button">選択内容で同期</button></div>
+    </div>
+  </dialog>
   <div id="suggestMenu" class="suggest-menu hidden" role="listbox" aria-label="登録済みの候補"></div>
 
   <dialog id="confirmDeleteDialog" class="modal confirm-modal" aria-labelledby="confirmHeading"><div class="modal-shell"><div class="modal-head"><h2 id="confirmHeading">削除の確認</h2><button type="button" class="icon-button" data-close="confirmDeleteDialog" aria-label="閉じる">×</button></div><div class="modal-body"><p id="confirmDeleteText">表示中の商品情報を全て削除します。この操作は元に戻せません。削除してもよろしいですか？</p></div><div class="modal-foot"><button class="outline" data-close="confirmDeleteDialog" type="button">キャンセル</button><button id="confirmDelete" class="danger" type="button">削除する</button></div></div></dialog>

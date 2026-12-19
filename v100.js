@@ -130,8 +130,11 @@
   function migrate(data){
     const s=emptyState(),products=cloneProducts(data?.products||s.products),labels=cloneLabels(data?.labels||s.labels);
     const memoItems=normalizeMemoItems(data||{},products);
+    const aliasSeen=new Set(),nameAliases=(Array.isArray(data?.nameAliases)?data.nameAliases:[]).filter(x=>x&&typeof x==='object').map(x=>({
+      id:normalize(x.alias),alias:str(x.alias).trim().slice(0,80),target:str(x.target).trim().slice(0,80)
+    })).filter(x=>x.id&&normalize(x.target)&&x.id!==normalize(x.target)&&!aliasSeen.has(x.id)&&aliasSeen.add(x.id));
     const memoStores=[...new Set([...(Array.isArray(data?.memoStores)?data.memoStores:[]),...memoItems.map(x=>x.store)].map(x=>str(x).trim()).filter(Boolean))];
-    return {...s,labels,products,memoItems,memoStores: data?.trialSchema===2?memoStores: [...new Set([...memoStores,...s.memoStores])],
+    return {...s,labels,products,nameAliases,memoItems,memoStores: data?.trialSchema===2?memoStores: [...new Set([...memoStores,...s.memoStores])],
       defaultMode:(data?.defaultMode||data?.defaultKind)==='bulk'?'bulk':'single',
       defaultPriceType:data?.defaultPriceType==='ex'?'ex':'inc',
       standardTax:Number.isFinite(Number(data?.standardTax))?Number(data.standardTax):10,
@@ -140,7 +143,7 @@
       // Reset legacy same-day trial comparison so former tax-exclusive entries are not mistaken for tax-included prices.
       compareRows:data?.compareLayoutVersion===1 && data?.compareDate===dateJST() && Array.isArray(data.compareRows)?data.compareRows.map(r=>({id:str(r.id||newid()),name:str(r.name??r.info??'').slice(0,80),amount:r.amount??'',unit:(!str(r.name??r.info??'').trim() && (r.amount??'')==='' && (r.price??'')==='' && r.unit==='g')?'':str(r.unit??'').slice(0,12),price:r.price??''})):defaultCompare(),trialSchema:2};
   }
-  function emptyState(){const x=seed();return {...x,products:[],labels:[],memoItems:[],memoStores:[],compareRows:defaultCompare()};}
+  function emptyState(){const x=seed();return {...x,products:[],labels:[],nameAliases:[],memoItems:[],memoStores:[],compareRows:defaultCompare()};}
   let currentMode='';
   try{currentMode=localStorage.getItem(MODE_KEY)||'';}catch{}
   function loadGuest(){try{const raw=localStorage.getItem(GUEST_KEY);return raw?migrate(JSON.parse(raw)):emptyState();}catch{return emptyState();}}
@@ -148,23 +151,30 @@
   let pendingRegistration=null,confirmAction=null,shareSelected=new Set(),suggestInput=null,toastTimer=null;
   let currentUser=null,scope={type:'personal'},cloudDoc=null,cloudDirty=false,cloudConflict=false;
   let cloudTimer=null,cloudPoll=null,cloudBusy=false,saveSequence=0,scopeEpoch=0,cloudAlert='',storageError='';
+  let cloudBase=null,cloudConflictItems=[],cloudWatchStop=null,realtimeStatus='',lastCloudCheck=0,cloudOpened=false;
+  const sync25=window.PriceLogSync25;
   const cloud=window.PriceLogCloud100;
   const scopeId=()=>scope.type==='group'?`group_${scope.id}`:'personal';
   const cloudCacheKey=()=>CLOUD_KEY+(currentUser?.id||'unknown')+'_'+scopeId();
   function cacheCloud(){
     if(!currentUser)return;
-    try{localStorage.setItem(cloudCacheKey(),JSON.stringify({data:state,doc:cloudDoc,dirty:cloudDirty}));}
+    try{localStorage.setItem(cloudCacheKey(),JSON.stringify({data:state,doc:cloudDoc,dirty:cloudDirty,base:cloudBase}));}
     catch(e){reportStorageFailure();}
   }
   function reportStorageFailure(){
     storageError='端末保存に失敗しました。容量またはブラウザの設定を確認し、JSONでバックアップしてください。';
     const el=$('syncStatus');if(el){el.textContent='端末保存に失敗しました。容量またはブラウザの設定を確認し、JSONでバックアップしてください。';el.classList.add('sync-warning');}
   }
-  function sharedSnapshot(){
-    const snapshot=structuredClone(state);
-    // 売り場比較はその日その端末で使うデータ。家族共有には送信しない。
+  function sharedSnapshot(){return normalizedSnapshot(state);}
+  function normalizedSnapshot(data){
+    const snapshot=migrate(data);
     delete snapshot.compareRows;delete snapshot.compareDate;delete snapshot.compareLayoutVersion;
     return snapshot;
+  }
+  function saveDeviceOnly(){
+    try{if(currentMode==='cloud'&&currentUser)cacheCloud();else localStorage.setItem(GUEST_KEY,JSON.stringify(state));}
+    catch(e){reportStorageFailure();}
+  
   }
   function withDeviceCompare(remote,cached){
     const next=migrate(remote);const own=cached?.data;
@@ -176,7 +186,11 @@
   function save(){
     try{
       storageError='';
-      if(currentMode==='cloud'&&currentUser){saveSequence++;cloudDirty=true;cacheCloud();scheduleCloudSave();}
+      if(currentMode==='cloud'&&currentUser){
+        saveSequence++;cloudDirty=true;
+        if(cloudBase&&!cloudBusy&&sync25.equal(sharedSnapshot(),cloudBase)&&!cloudConflict)cloudDirty=false;
+        cacheCloud();if(cloudDirty)scheduleCloudSave();
+      }
       else localStorage.setItem(GUEST_KEY,JSON.stringify(state));
     }catch(e){reportStorageFailure();}
     updateScopeStatus();
@@ -184,78 +198,172 @@
   function updateScopeStatus(){
     const el=$('syncStatus');if(!el)return;
     el.classList.toggle('sync-warning',cloudConflict || !!cloudAlert || !!storageError);
-    if(storageError){el.textContent=storageError;return;}
-    if(currentMode==='cloud'){
-      if(cloudConflict)el.textContent='同期競合：他の端末が更新しています。アカウントから解決してください。';
+    const time=lastCloudCheck?new Date(lastCloudCheck).toLocaleTimeString('ja-JP',{hour12:false}):'未確認';
+    if(storageError)el.textContent=storageError;
+    else if(currentMode==='cloud'){
+      if(cloudConflict)el.textContent='同期競合：内容を確認してください';
       else if(cloudAlert)el.textContent='未同期：'+cloudAlert;
-      else if(cloudDirty)el.textContent='端末に保存済み・クラウド同期待ち';
+      else if(cloudDirty)el.textContent='端末に保存済み・同期中';
       else{
-        // 「（」から2行目にする。共有先を示す括弧内は途中で改行しない。
         const locationLabel=document.createElement('span');
         locationLabel.className='sync-status-scope';
-        locationLabel.textContent=`（${scope.type==='group'?'家族共有':'自分だけ'}）`;
+        locationLabel.textContent=`（${scope.type==='group'?'家族共有':'自分だけ'}） ${time}`;
         el.replaceChildren(document.createTextNode('クラウド保存済み'),locationLabel);
       }
     }else el.textContent='端末内に保存（クラウド共有なし）';
+    if($('cloudSyncDetail'))$('cloudSyncDetail').textContent=el.textContent+(currentMode==='cloud'?` ／ 最終確認：${time} ／ ${realtimeStatus==='SUBSCRIBED'?'リアルタイム受信＋5秒確認':'5秒ごとに確認'}`:'');
+    if($('resolveSyncConflict'))$('resolveSyncConflict').classList.toggle('hidden',!cloudConflict||!cloudConflictItems.length);
+    if($('preferLocalConflict'))$('preferLocalConflict').classList.toggle('hidden',!cloudConflict||cloudConflictItems.length>0);
+    if($('registrationSyncStatus'))$('registrationSyncStatus').textContent=currentMode==='cloud'?`共有データ：${cloudConflict?'競合あり':cloudAlert?'未同期':cloudDirty?'送信待ち':time+' 確認済み'}`:'端末内保存';
   }
   function showSaveError(error){cloudAlert=error?.message||'ネットワーク接続を確認してください。';updateScopeStatus();}
   function scheduleCloudSave(){
     if(currentMode!=='cloud'||cloudConflict||!currentUser)return;
-    clearTimeout(cloudTimer);
-    cloudTimer=setTimeout(()=>flushCloud(),900);
+    clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>flushCloud(),900);
+  }
+  function stopCloudWatcher(){
+    if(cloudPoll){clearInterval(cloudPoll);cloudPoll=null;}
+    if(cloudWatchStop){cloudWatchStop();cloudWatchStop=null;}
+    realtimeStatus='';
+  }
+  function startCloudWatcher(){
+    stopCloudWatcher();
+    const epoch=scopeEpoch;
+    cloudPoll=setInterval(()=>checkCloudUpdates(),5000);
+    try{cloudWatchStop=cloud.watchDoc?.(scope,()=>{
+      if(epoch===scopeEpoch)checkCloudUpdates();
+    },status=>{if(epoch===scopeEpoch){realtimeStatus=status;updateScopeStatus();}})||null;}catch{}
+  }
+  function safeToRefresh(){
+    // New registration can receive changes without touching the form. Existing record edits,
+    // destructive confirmations and label editing retain their original snapshot until closed.
+    return [...document.querySelectorAll('dialog[open]')].every(d=>
+      d.id==='accountDialog'||d.id==='settingsDialog'||d.id==='aliasManagerDialog'||
+      (d.id==='productDialog'&&!$('editId').value)||d.id==='aliasChoiceDialog');
+  }
+  function renderSyncedState(){
+    renderAll();
+    if($('aliasManagerDialog')?.open)renderAliases();
+    if(suggestInput&&suggestInput.isConnected)showSuggestions(suggestInput);
+    else if(document.activeElement?.matches?.('[data-suggest]'))showSuggestions(document.activeElement);
+    updateScopeStatus();
+  }
+  function acceptRemote(doc,choices={}){
+    lastCloudCheck=Date.now();
+    if(!doc){
+      if(cloudDoc){cloudConflict=true;cloudConflictItems=[];cloudAlert='クラウドの保存先が見つかりません。バックアップを確認してください。';updateScopeStatus();return false;}
+      cloudAlert='';updateScopeStatus();return true;
+    }
+    if(cloudDoc&&doc.id===cloudDoc.id&&Number(doc.revision)<Number(cloudDoc.revision))return true;
+    if(cloudDoc&&doc.id===cloudDoc.id&&Number(doc.revision)===Number(cloudDoc.revision)&&!cloudConflict){
+      if(!cloudBase){cloudBase=normalizedSnapshot(doc.data);cacheCloud();}
+      cloudAlert='';updateScopeStatus();return true;
+    }
+    const remote=normalizedSnapshot(doc.data);
+    if(cloudDirty&&cloudDoc&&doc.id!==cloudDoc.id){cloudConflict=true;cloudConflictItems=[];cloudAlert='共有の保存先が再作成されました。バックアップを取って確認してください。';cacheCloud();updateScopeStatus();return false;}
+    if(cloudDirty){
+      if(!cloudBase){
+        cloudConflict=true;cloudConflictItems=[];cloudAlert='旧版の未同期データのため自動統合できません。バックアップを取ってください。';cacheCloud();updateScopeStatus();return false;
+      }
+      const result=sync25.reconcile(cloudBase,sharedSnapshot(),remote,choices);
+      if(result.conflicts.length){
+        cloudConflict=true;cloudConflictItems=result.conflicts;cloudAlert='同じ商品などの変更内容を選択してください。';cacheCloud();updateScopeStatus();return false;
+      }
+      state=withDeviceCompare(result.data,{data:state});
+      cloudDirty=!sync25.equal(sharedSnapshot(),remote);
+      saveSequence++;
+    }else{state=withDeviceCompare(remote,{data:state});cloudDirty=false;}
+    cloudDoc={id:doc.id,revision:doc.revision,updated_at:doc.updated_at};
+    cloudBase=remote;cloudConflict=false;cloudConflictItems=[];cloudAlert='';cacheCloud();renderSyncedState();
+    if(cloudDirty)scheduleCloudSave();return true;
   }
   async function flushCloud(){
-    if(cloudBusy||!cloudDirty||cloudConflict||currentMode!=='cloud'||!currentUser)return;
-    cloudBusy=true;const epoch=scopeEpoch,record=sharedSnapshot(),doc=cloudDoc,version=saveSequence;
+    if(cloudBusy||!cloudDirty||cloudConflict||currentMode!=='cloud'||!currentUser||!cloudOpened)return;
+    // A single lock serializes fetch/write; revision CAS remains the final guard against races.
+    const epoch=scopeEpoch;cloudBusy=true;
     try{
-      const result=await cloud.writeDoc(scope,doc,record);
-      if(epoch!==scopeEpoch)return;
-      cloudDoc={id:result.id,revision:result.revision,updated_at:result.updated_at};
-      cloudAlert='';
-      // Do not mark a later local edit as synchronized.
-      if(saveSequence===version)cloudDirty=false;
-      cacheCloud();updateScopeStatus();
-      if(cloudDirty)scheduleCloudSave();
-    }catch(e){
-      if(epoch!==scopeEpoch)return;
-      if(e.code==='CONFLICT')cloudConflict=true;
-      showSaveError(e);cacheCloud();
-    }finally{cloudBusy=false;}
+      for(let attempt=0;attempt<4;attempt++){
+        if(epoch!==scopeEpoch||!cloudDirty||cloudConflict)return;
+        const record=sharedSnapshot(),doc=cloudDoc,version=saveSequence;
+        try{
+          const result=await cloud.writeDoc(scope,doc,record);
+          if(epoch!==scopeEpoch)return;
+          cloudDoc={id:result.id,revision:result.revision,updated_at:result.updated_at};
+          cloudBase=normalizedSnapshot(record);lastCloudCheck=Date.now();cloudAlert='';
+          if(saveSequence===version||sync25.equal(sharedSnapshot(),cloudBase))cloudDirty=false;
+          cacheCloud();updateScopeStatus();return;
+        }catch(e){
+          if(epoch!==scopeEpoch)return;
+          if(e.code!=='CONFLICT')throw e;
+          // Rebase only against the latest confirmed base; never replace the whole remote document blindly.
+          const latest=await cloud.fetchDoc(scope);
+          if(epoch!==scopeEpoch)return;
+          // Avoid applying remote changes to an in-progress destructive/editing dialog.
+          if(!safeToRefresh()){cloudAlert='別端末の更新あり。編集を閉じると再確認します。';updateScopeStatus();return;}
+          if(!acceptRemote(latest))return;
+        }
+      }
+      cloudAlert='更新が集中しています。自動で再試行します。';updateScopeStatus();
+    }catch(e){if(epoch===scopeEpoch){showSaveError(e);cacheCloud();}}
+    finally{if(epoch===scopeEpoch){cloudBusy=false;if(cloudDirty&&!cloudConflict&&!cloudAlert)scheduleCloudSave();}}
   }
-  async function checkCloudUpdates(){
-    if(currentMode!=='cloud'||!currentUser||cloudBusy||document.querySelector('dialog[open]'))return;
+  async function checkCloudUpdates(force=false){
+    if(currentMode!=='cloud'||!currentUser||!cloudOpened||cloudBusy||(!force&&!safeToRefresh()))return false;
+    const epoch=scopeEpoch;cloudBusy=true;
     try{
+      // Most polls need only a tiny revision query, not the shared JSON document.
+      if(cloud.fetchMeta&&cloudBase&&!cloudConflict){
+        const meta=await cloud.fetchMeta(scope);
+        if(epoch!==scopeEpoch||(!force&&!safeToRefresh()))return false;
+        if(meta&&cloudDoc&&meta.id===cloudDoc.id&&Number(meta.revision)===Number(cloudDoc.revision)){
+          lastCloudCheck=Date.now();cloudAlert='';updateScopeStatus();return true;
+        }
+        if(!meta&&!cloudDoc){lastCloudCheck=Date.now();cloudAlert='';updateScopeStatus();return true;}
+      }
       const doc=await cloud.fetchDoc(scope);
-      if(!doc||Number(doc.revision)<=Number(cloudDoc?.revision||0))return;
-      if(cloudDirty){cloudConflict=true;cloudAlert='他の端末で変更されました。';updateScopeStatus();return;}
-      cloudDoc={id:doc.id,revision:doc.revision,updated_at:doc.updated_at};state=withDeviceCompare(doc.data,{data:state});
-      cacheCloud();renderAll();updateScopeStatus();
-    }catch(e){if(cloudDirty)showSaveError(e);}
+      if(epoch!==scopeEpoch)return false;
+      if(!force&&!safeToRefresh())return false;
+      const ok=acceptRemote(doc);
+      return ok;
+    }catch(e){if(epoch===scopeEpoch)showSaveError(e);return false;}
+    finally{if(epoch===scopeEpoch){cloudBusy=false;if(cloudDirty&&!cloudConflict&&!cloudAlert)scheduleCloudSave();}}
+  }
+  async function refreshBeforeRegistration(){
+    if(currentMode!=='cloud')return;
+    // Wait for an in-flight write so duplicate checking can use the latest server state.
+    const epoch=scopeEpoch;
+    for(let i=0;cloudBusy&&i<30;i++)await new Promise(r=>setTimeout(r,100));
+    if(epoch===scopeEpoch&&!cloudBusy)await checkCloudUpdates(true);
   }
   function cloudCache(){try{return JSON.parse(localStorage.getItem(cloudCacheKey())||'null');}catch{return null;}}
   async function openCloudScope(nextScope){
     if(!currentUser)throw Error('ログインが必要です。');
-    clearTimeout(cloudTimer);scopeEpoch++;scope=nextScope;
+    clearTimeout(cloudTimer);stopCloudWatcher();scopeEpoch++;const openingEpoch=scopeEpoch;cloudBusy=false;cloudOpened=false;scope=nextScope;
     localStorage.setItem(CLOUD_SCOPE_KEY+currentUser.id,JSON.stringify(scope));
-    const cached=cloudCache();let remote=null;
-    try{remote=await cloud.fetchDoc(scope);cloudAlert='';}catch(e){
+    const cached=cloudCache();let remote=null,fetchOK=false;
+    try{remote=await cloud.fetchDoc(scope);fetchOK=true;cloudAlert='';lastCloudCheck=Date.now();}catch(e){
+      if(openingEpoch!==scopeEpoch)return;
       if(!cached)throw e;
-      cloudAlert='接続できないため端末内の保存済みデータを表示しています。';
+      cloudAlert='接続できないため端末内の保存済みデータを表示しています。';lastCloudCheck=0;
     }
+    if(openingEpoch!==scopeEpoch)return;
     currentMode='cloud';localStorage.setItem(MODE_KEY,'cloud');
-    cloudDoc=remote?{id:remote.id,revision:remote.revision,updated_at:remote.updated_at}:cached?.doc||null;
-    cloudConflict=false;
+    cloudDoc=cached?.doc||null;cloudBase=cached?.base?normalizedSnapshot(cached.base):null;
+    cloudConflict=false;cloudConflictItems=[];
     if(cached?.dirty){
       state=migrate(cached.data);cloudDirty=true;
-      if(remote&&Number(remote.revision)!==Number(cached?.doc?.revision||0)){
-        cloudConflict=true;cloudDoc=cached.doc||null;cloudAlert='別の端末の更新と競合しています。';
+      if(fetchOK){
+        if(!cloudDoc&&!cloudBase)cloudBase=normalizedSnapshot(emptyState());
+        if(remote&&cloudDoc&&remote.id===cloudDoc.id&&Number(remote.revision)===Number(cloudDoc.revision))cloudBase=normalizedSnapshot(remote.data);
+        acceptRemote(remote);
       }
-      else scheduleCloudSave();
-    }else if(remote){state=withDeviceCompare(remote.data,cached);cloudDirty=false;}
-    else if(cached){state=migrate(cached.data);cloudDirty=false;}
+    }else if(fetchOK){
+      cloudDoc=remote?{id:remote.id,revision:remote.revision,updated_at:remote.updated_at}:null;
+      cloudBase=normalizedSnapshot(remote?.data||emptyState());state=withDeviceCompare(remote?.data||emptyState(),cached);cloudDirty=false;
+    }else if(cached){state=migrate(cached.data);cloudBase=cloudBase||normalizedSnapshot(state);cloudDirty=false;}
     else{state=emptyState();cloudDirty=false;}
-    cacheCloud();renderAll();showApp();updateScopeStatus();
-    if(!cloudPoll)cloudPoll=setInterval(checkCloudUpdates,15000);
+    cloudOpened=true;cacheCloud();renderAll();showApp();updateScopeStatus();startCloudWatcher();
+    if(cloudDirty&&!cloudConflict&&fetchOK)scheduleCloudSave();
     if(scope.type==='personal'&&!cloudDirty&&!state.products.length&&!state.memoItems.length){
       const guest=loadGuest(),key=OFFER_MIGRATION_KEY+currentUser.id;
       if(guest.products.length&&!localStorage.getItem(key)){
@@ -284,12 +392,12 @@
       currentUser=previous;scope=JSON.parse(localStorage.getItem(CLOUD_SCOPE_KEY+previous.id)||'null')||{type:'personal'};
       const cached=cloudCache();if(!cached?.data)return false;
       currentMode='cloud';cloudDoc=cached.doc||null;state=migrate(cached.data);
-      cloudDirty=!!cached.dirty;cloudConflict=false;cloudAlert='オフラインです。端末内のデータは利用できますが、同期できません。';
+      cloudDirty=!!cached.dirty;cloudBase=cached.base?normalizedSnapshot(cached.base):(!cloudDirty?normalizedSnapshot(state):null);cloudOpened=false;cloudConflict=false;cloudConflictItems=[];cloudAlert='オフラインです。端末内のデータは利用できますが、同期できません。';
       renderAll();showApp();updateScopeStatus();return true;
     }catch{return false;}
   }
   function enterGuest(){
-    clearTimeout(cloudTimer);scopeEpoch++;if(cloudPoll){clearInterval(cloudPoll);cloudPoll=null;}
+    clearTimeout(cloudTimer);scopeEpoch++;cloudOpened=false;cloudBusy=false;stopCloudWatcher();
     currentMode='guest';localStorage.setItem(MODE_KEY,'guest');
     state=loadGuest();renderAll();showApp();updateScopeStatus();
   }
@@ -331,7 +439,7 @@
     activePage=['home','products','compare','memo'].includes(page)?page:'home';
     for(const name of ['Home','Products','Compare','Memo'])$('page'+name).classList.toggle('hidden',name.toLowerCase()!==activePage);
     document.querySelectorAll('[data-nav]').forEach(b=>{const active=b.dataset.nav===activePage;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-    if(activePage==='compare'&&state.compareDate!==dateJST()){state.compareDate=dateJST();state.compareRows=defaultCompare();save();renderCompare();}
+    if(activePage==='compare'&&state.compareDate!==dateJST()){state.compareDate=dateJST();state.compareRows=defaultCompare();saveDeviceOnly();renderCompare();}
     window.scrollTo(0,0);
   }
   function productGroups(list){
@@ -540,7 +648,7 @@
   }
   function renderProducts(){
     const q=normalize($('searchProducts').value),label=$('filterLabel').value;
-    const filtered=state.products.filter(p=>(label==='all'||(label==='unclassified'?!p.labelId:p.labelId===label))&&[p.name,p.reading,p.info,p.store,str(p.amount)+p.unit].some(x=>normalize(x).includes(q)));
+    const filtered=state.products.filter(p=>(label==='all'||(label==='unclassified'?!p.labelId:p.labelId===label))&&[p.name,p.reading,p.info,p.store,str(p.amount)+p.unit,...(state.nameAliases||[]).filter(a=>normalize(a.target)===normalize(p.name)).map(a=>a.alias)].some(x=>normalize(x).includes(q)));
     const groups=kindsFromProducts(filtered),sort=$('sortProducts').value;
     groups.sort((a,b)=>{
       if(sort==='recent')return Math.max(...b.map(x=>Date.parse(x.updatedAt)||0))-Math.max(...a.map(x=>Date.parse(x.updatedAt)||0));
@@ -711,7 +819,9 @@
     $('productCalculated').classList.toggle('hidden',activeRegisterMode==='bulk');
     if(activeRegisterMode==='bulk')renderBulkRows();else refreshCalc();
   }
+  let registrationToken=0;
   function openAdd(id=''){
+    registrationToken++;
     const p=state.products.find(x=>x.id===id);
     if(id&&!p){toast('編集する商品が見つかりません。');return;}
     closeSuggestions();
@@ -730,7 +840,7 @@
     bulkRows=[emptyBulkRow(),emptyBulkRow()];$('bulkStore').value='';$('bulkTaxMode').value=state.defaultPriceType;fillTax($('bulkTax'),state.reducedTax);
     switchRegisterMode(p?'single':state.defaultMode);
     if(p)$('saveProductBtn').textContent='変更を保存';
-    $('productDialog').showModal();requestAnimationFrame(()=>(activeRegisterMode==='bulk'?$('bulkStore'):$('itemName')).focus());
+    $('productDialog').showModal();requestAnimationFrame(()=>(activeRegisterMode==='bulk'?$('bulkStore'):$('itemStore')).focus());
   }
   function renderBulkRows(){
     $('bulkRows').innerHTML=bulkRows.map((r,i)=>`<div class="bulk-registration-row" data-bulk-id="${html(r.id)}">
@@ -778,8 +888,16 @@
     }
     return true;
   }
-  function submitProduct(e){
-    e.preventDefault();$('productError').classList.add('hidden');
+  let registrationSaving=false;
+  async function submitProduct(e){
+    e.preventDefault();if(registrationSaving)return;
+    registrationSaving=true;$('saveProductBtn').disabled=true;$('productError').classList.add('hidden');
+    const epoch=scopeEpoch,token=registrationToken,editing=!!$('editId').value;
+    try{
+    if(!editing)await refreshBeforeRegistration();
+    if(epoch!==scopeEpoch||token!==registrationToken||!$('productDialog').open)return;
+    if(cloudConflict)return showProductError('共有データが競合しています。先に設定のアカウント・保存先から競合を確認してください。');
+    
     let next=[];
     if(activeRegisterMode==='single'){
       next=[productInput($('itemName').value,$('itemReading').value,$('itemInfo').value,$('itemStore').value,$('itemAmount').value,$('itemUnit').value,$('itemPrice').value,$('itemSpecial').value,$('itemTaxMode').value,$('itemTax').value,$('itemLabel').value,$('editId').value)];
@@ -792,11 +910,16 @@
       rows.forEach((r,i)=>{if(r.price==='')next[i].price=NaN;});
     }
     if(!next.every(validateProduct))return showProductError('種類・店舗・内容量・通常価格を正しく入力してください。');
+    const chosen=await resolveRegistrationNames(next);
+    if(!chosen||epoch!==scopeEpoch||token!==registrationToken||!$('productDialog').open)return;
+    // Check against current in-memory data; CAS/reconciliation also protects true concurrent writes.
     // Reject duplicate rows within the same batch. No silent data loss.
     const duplicateKeys=next.map(x=>`${variantKey(x)}|${normalize(x.store)}`);
     if(new Set(duplicateKeys).size!==duplicateKeys.length)return showProductError('一括登録内に同じ規格・店舗の商品が重複しています。');
     if(!insertOrUpdate(next))return;
+    for(const entry of chosen)learnAlias(entry.alias,entry.target);
     save();renderAll();$('productDialog').close();toast(next.length===1?'商品を保存しました。':`${next.length}件の商品を登録しました。`);
+    }catch(e){showProductError(e.message||'登録できませんでした。');}finally{registrationSaving=false;$('saveProductBtn').disabled=false;}
   }
   function showProductError(message){const el=$('productError');el.textContent=message;el.classList.remove('hidden');}
   function askConfirm(title,message,buttonText,callback){
@@ -893,13 +1016,103 @@
       save();renderAll();toast(`商品${added}件、ラベル${addedLabels}件を追加しました。`);
     });
   }
+  // Aliases are explicit, scope-local and synced with products. Fuzzy matches only suggest.
+  function aliasTarget(value){
+    const key=normalize(value),entry=(state.nameAliases||[]).find(a=>a.id===key);
+    if(!entry)return '';
+    return state.products.find(p=>normalize(p.name)===normalize(entry.target))?.name||'';
+  }
+  function nameMatchKey(value){
+    return toHiragana(normalize(value)).replace(/挽き|挽|ひき/g,'ひき').replace(/みんち/g,'肉').replace(/合い?ひき/g,'合いひき');
+  }
+  function editDistance(a,b){
+    let row=Array.from({length:b.length+1},(_,i)=>i);
+    for(let i=1;i<=a.length;i++){const next=[i];for(let k=1;k<=b.length;k++)next[k]=Math.min(next[k-1]+1,row[k]+1,row[k-1]+(a[i-1]===b[k-1]?0:1));row=next;}
+    return row[b.length];
+  }
+  function similarNames(name,extra=[]){
+    const key=normalize(name),matchKey=nameMatchKey(name),unique=new Map();
+    for(const p of [...state.products,...extra])if(p.name&&!unique.has(normalize(p.name)))unique.set(normalize(p.name),p.name);
+    if(unique.has(key))return [];
+    return [...unique.values()].map(value=>{
+      const other=nameMatchKey(value),d=editDistance(matchKey,other),length=Math.max(matchKey.length,other.length);
+      const score=other===matchKey?1:length>=4&&d<=Math.max(1,Math.floor(length*.25))?1-d/length:0;
+      return {value,score};
+    }).filter(x=>x.score>=.7).sort((a,b)=>b.score-a.score||compareJapanese(a.value,b.value)).slice(0,6).map(x=>x.value);
+  }
+  function learnAlias(alias,target){
+    alias=str(alias).trim();target=str(target).trim();
+    if(!alias||!target||normalize(alias)===normalize(target))return;
+    const id=normalize(alias);
+    state.nameAliases=(state.nameAliases||[]).filter(a=>a.id!==id);
+    state.nameAliases.push({id,alias,target});
+  }
+  function openAliasChoice(raw,candidates){
+    return new Promise(resolve=>{
+      const d=$('aliasChoiceDialog');$('aliasInputName').textContent=raw;
+      const sel=$('aliasCandidate');sel.replaceChildren(...candidates.map(name=>new Option(name,name)));
+      let result=null;
+      const close=()=>{d.removeEventListener('close',close);resolve(result);};
+      d.addEventListener('close',close);
+      $('aliasUseExisting').onclick=()=>{result={target:sel.value};d.close();};
+      $('aliasUseSeparate').onclick=()=>{result={target:''};d.close();};
+      $('aliasCancel').onclick=()=>d.close();
+      closeSuggestions();d.showModal();
+    });
+  }
+  async function resolveRegistrationNames(products){
+    const learned=[],resolved=new Map(),prior=[];
+    for(const p of products){
+      const raw=p.name,key=normalize(raw);
+      let target=resolved.get(key);
+      if(target===undefined){
+        const exact=[...state.products,...prior].find(x=>normalize(x.name)===key);
+        target=exact?.name||aliasTarget(raw)||'';
+        if(!target){
+          const pending=learned.find(x=>normalize(x.alias)===key);
+          if(pending)target=pending.target;
+        }
+        if(!target){
+          const candidates=similarNames(raw,prior);
+          if(candidates.length){
+            const answer=await openAliasChoice(raw,candidates);
+            if(!answer)return null;
+            target=answer.target||raw;
+            if(normalize(target)!==key)learned.push({alias:raw,target});
+          }else target=raw;
+        }
+        resolved.set(key,target);
+      }
+      if(target!==p.name){p.name=target;p.reading=knownReading(target)||prior.find(x=>normalize(x.name)===normalize(target))?.reading||readingCandidate(target)||'';}
+      prior.push(p);
+    }
+    return learned;
+  }
+  function renderAliases(){
+    const host=$('aliasItems');host.replaceChildren();
+    const aliases=(state.nameAliases||[]).slice().sort((a,b)=>compareJapanese(a.alias,b.alias));
+    if(!aliases.length){host.textContent='登録された別名はありません。';return;}
+    for(const a of aliases){
+      const row=document.createElement('div');row.className='alias-manager-row';
+      const label=document.createElement('span');label.textContent=a.alias+' → '+a.target;
+      const button=document.createElement('button');button.type='button';button.className='outline small';button.textContent='削除';
+      button.onclick=()=>{if(!confirm('別名「'+a.alias+'」の対応を削除しますか？ 商品自体は削除されません。'))return;state.nameAliases=state.nameAliases.filter(x=>x.id!==a.id);save();renderAliases();};
+      row.append(label,button);host.appendChild(row);
+    }
+  }
+
   // Free entry + suggestions on focus, isolated to this current data scope.
   function getSuggestions(input,showAll=false){
     const kind=input.dataset.suggest;const val=normalize(input.value);
     let list=[];
     if(kind==='unit')list=usedUnitSuggestions();
-    if(kind==='name')list=state.products.map(p=>p.name);
-    if(kind==='store')list=[...state.products.map(p=>p.store),...state.memoStores];
+    if(kind==='name'){
+      list=state.products.map(p=>({value:p.name}));
+      for(const a of state.nameAliases||[]){
+        const target=aliasTarget(a.alias);if(target&&val&&normalize(a.alias).includes(val))list.unshift({value:target,match:a.alias,display:target+'（別名：'+a.alias+'）'});
+      }
+    }
+    if(kind==='store')list=[...state.products.slice().sort((a,b)=>str(b.updatedAt).localeCompare(str(a.updatedAt))).map(p=>p.store),...state.memoStores];
     if(kind==='special')list=state.products.map(p=>p.special).filter(Boolean);
     if(kind==='compareItem')list=[...state.products.map(p=>p.info||p.name),...state.compareRows.map(r=>r.name)].filter(Boolean);
     if(kind==='info'){
@@ -914,8 +1127,8 @@
     const values=[];const used=new Set();
     for(const item of list){
       const x=typeof item==='string'?{value:item}:item;const key=normalize(x.value);
-      if(!key||used.has(key)||(!showAll&&val&&!key.includes(val)))continue;
-      used.add(key);values.push(x);if(values.length>=(kind==='unit'?40:8))break;
+      if(!key||used.has(key)||(!showAll&&val&&!key.includes(val)&&!normalize(x.match).includes(val)))continue;
+      used.add(key);values.push(x);if(kind!=='store'&&values.length>=(kind==='unit'?40:8))break;
     }
     return values;
   }
@@ -931,7 +1144,7 @@
     if(menu.parentElement!==host)host.appendChild(menu);
     menu.replaceChildren();
     for(const item of results){
-      const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.textContent=item.value;
+      const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.textContent=item.display||item.value;
       b.addEventListener('pointerdown',e=>e.preventDefault());
       b.addEventListener('click',()=>{
         if(!suggestInput)return;
@@ -965,7 +1178,7 @@
   document.addEventListener('input',e=>{
     if(!e.target?.matches('[data-suggest]'))return;
     if(e.target.id==='memoAddName')e.target.dataset.productId='';
-    if(suggestInput===e.target)showSuggestions(e.target);
+    if(!e.isComposing&&(suggestInput===e.target||document.activeElement===e.target))showSuggestions(e.target);
   });
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){closeSuggestions();return;}
@@ -980,9 +1193,8 @@
     const active=currentMode==='cloud'&&!!currentUser;
     $('cloudControls').classList.toggle('hidden',!active);$('guestControls').classList.toggle('hidden',active);
     $('accountStatus').textContent=active?`ログイン：${currentUser.email||''} ／ 保存先：${scope.type==='group'?'家族共有':'自分だけ'}`:'現在は端末内保存で利用しています。';
-    $('cloudSyncDetail').textContent=$('syncStatus').textContent;
+    updateScopeStatus();
     $('accountError').classList.add('hidden');
-    $('preferLocalConflict').classList.toggle('hidden',!cloudConflict);
     if(!active)return;
     try{
       const groups=await cloud.groups();
@@ -1004,7 +1216,7 @@
     const old=!!p.id;
     el.innerHTML=`<div class="v100-group-edit-title"><b>${old?'登録済み店舗':'新しい店舗'}</b><button class="outline small" type="button" data-remove-group-row>削除</button></div>
       <div class="v100-group-edit-fields">
-        <label>店舗<input data-ge="store" maxlength="60" value="${html(p.store||'')}" required></label>
+        <label>店舗<input data-ge="store" data-suggest="store" autocomplete="off" maxlength="60" value="${html(p.store||'')}" required></label>
         <label>容量<input data-ge="amount" type="number" min="0.001" step="any" value="${html(p.amount??'')}" required></label>
         <label>単位<input data-ge="unit" maxlength="12" value="${html(p.unit||'')}" required></label>
         <label>価格（円）<input data-ge="price" type="number" min="0" step="any" value="${html(p.price??'')}" required></label>
@@ -1067,6 +1279,11 @@
     if(removed.length&&!confirm(`${removed.length}件の店舗記録を削除します。過去の価格履歴も削除されます。よろしいですか？`))return;
     const nextIds=new Set(groupEditIds);
     state.products=[...state.products.filter(p=>!nextIds.has(p.id)),...entries];
+    const oldName=original[0].name;
+    if(normalize(oldName)!==normalize(name)&&!state.products.some(p=>normalize(p.name)===normalize(oldName))){
+      for(const a of state.nameAliases||[])if(normalize(a.target)===normalize(oldName))a.target=name;
+      state.nameAliases=(state.nameAliases||[]).filter(a=>a.id!==normalize(a.target));
+    }
     if(removed.length){const removedIds=new Set(removed.map(p=>p.id));state.memoItems.forEach(m=>{if(removedIds.has(m.productId))m.productId='';});}
     save();renderAll();$('groupEditDialog').close();toast('商品と店舗ごとの価格を保存しました。');
   }
@@ -1178,6 +1395,12 @@
       }
       const removeIds=new Set(refreshed.source.map(p=>p.id));
       state.products=[...state.products.filter(p=>!removeIds.has(p.id)),...moved];
+      const from=refreshed.source[0].name,to=refreshed.target.name;
+      if(normalize(from)!==normalize(to)&&!state.products.some(p=>normalize(p.name)===normalize(from))){
+        for(const a of state.nameAliases||[])if(normalize(a.target)===normalize(from))a.target=to;
+        state.nameAliases=(state.nameAliases||[]).filter(a=>a.id!==normalize(a.target));
+        learnAlias(from,to);
+      }
       state.memoItems.forEach(m=>{if(remapped.has(m.productId))m.productId=remapped.get(m.productId);});
       // 既存のメモの購入済み状態・店名等は維持。重複は勝手に削除しない。
       listFilterByKind.clear();save();renderAll();$('mergeProductDialog').close();
@@ -1286,9 +1509,9 @@
   };
   $('bulkRows').addEventListener('input',updateBulk);$('bulkRows').addEventListener('change',updateBulk);
   document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
-  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog','labelManagerDialog','shareDialog','accountDialog','historyDialog','groupEditDialog','mergeProductDialog']){
+  for(const id of ['settingsDialog','productDialog','confirmDeleteDialog','labelManagerDialog','shareDialog','accountDialog','historyDialog','groupEditDialog','mergeProductDialog','aliasManagerDialog','aliasChoiceDialog','syncConflictDialog']){
     $(id).addEventListener('click',e=>{if(e.target===$(id))$(id).close();});
-    $(id).addEventListener('close',closeSuggestions);
+    $(id).addEventListener('close',()=>{closeSuggestions();if(safeToRefresh())checkCloudUpdates();});
   }
   document.addEventListener('click',e=>{
     const el=e.target.closest('[data-nav],[data-jump],[data-edit-group],[data-history-group],[data-merge-group],[data-delete-group],[data-delete-store],[data-edit],[data-history],[data-memo],[data-check],[data-remove-memo],[data-label-delete]');if(!el)return;
@@ -1395,9 +1618,10 @@
   $('mergeSharedData').addEventListener('click',()=>$('sharedFileInput').click());
   $('sharedFileInput').addEventListener('change',async()=>{const f=await readTrialFile($('sharedFileInput'),SHARE_FORMAT);if(f)mergeSharedFile(f);});
   $('deleteAll').addEventListener('click',()=>askDelete('表示中の商品情報を全て削除します。この操作は元に戻せません。削除してもよろしいですか？',()=>{
-    state.products=[];state.memoItems=[];state.memoStores=[];save();renderAll();toast('商品情報を全て削除しました。');
+    state.products=[];state.memoItems=[];state.memoStores=[];state.nameAliases=[];save();renderAll();toast('商品情報を全て削除しました。');
   }));
   $('confirmDelete').addEventListener('click',()=>{const f=confirmAction;confirmAction=null;$('confirmDeleteDialog').close();if(f)f();});
+  $('manageAliases').addEventListener('click',()=>{renderAliases();$('aliasManagerDialog').showModal();});
   $('accountManage').addEventListener('click',async()=>{$('settingsDialog').close();$('accountDialog').showModal();await renderAccount();});
   $('goCloud').addEventListener('click',()=>{$('accountDialog').close();showAuth();});
   $('switchGuest').addEventListener('click',()=>{
@@ -1406,8 +1630,7 @@
   });
   $('signOut').addEventListener('click',async()=>{
     if(cloudDirty&&!confirm('クラウドに未同期のデータがあります。現在の端末には残しますが、ログアウトしますか？'))return;
-    try{await cloud.logout();currentUser=null;clearTimeout(cloudTimer);scopeEpoch++;
-      if(cloudPoll){clearInterval(cloudPoll);cloudPoll=null;}currentMode='';localStorage.removeItem(MODE_KEY);
+    try{await cloud.logout();currentUser=null;clearTimeout(cloudTimer);scopeEpoch++;cloudOpened=false;cloudBusy=false;stopCloudWatcher();currentMode='';localStorage.removeItem(MODE_KEY);
       localStorage.removeItem(LAST_USER_KEY);$('accountDialog').close();showAuth();}catch(e){accountError(e.message);}
   });
   $('createCloudGroup').addEventListener('click',async()=>{
@@ -1427,28 +1650,67 @@
     try{await openCloudScope(next);await renderAccount();}
     catch(err){accountError('保存先を切り替えられません。'+err.message);}
   });
+  $('resolveSyncConflict').addEventListener('click',()=>{
+    const d=$('syncConflictDialog'),host=$('syncConflictItems');host.replaceChildren();
+    const revision=cloudDoc?.revision,epoch=scopeEpoch,version=saveSequence,snapshot=cloudConflictItems.slice();
+    for(const [i,c] of snapshot.entries()){
+      const row=document.createElement('section');row.className='sync-conflict-row';
+      const h=document.createElement('b');h.textContent=c.title;
+      const makeChoice=(value,caption,detail)=>{
+        const wrap=document.createElement('label');wrap.className='sync-choice';
+        const radio=document.createElement('input');radio.type='radio';radio.name='conflict-'+i;radio.value=value;
+        const copy=document.createElement('span');copy.textContent=caption+'：'+detail;wrap.append(radio,copy);return wrap;
+      };
+      row.append(h,makeChoice('remote','クラウド',c.remote),makeChoice('local','この端末',c.local));host.appendChild(row);
+    }
+    $('syncConflictError').classList.add('hidden');
+    $('applySyncConflict').onclick=async()=>{
+      const choices={};
+      for(let i=0;i<snapshot.length;i++){
+        const selected=host.querySelector('input[name="conflict-'+i+'"]:checked');
+        if(!selected){$('syncConflictError').textContent='すべての競合で残す内容を選んでください。';$('syncConflictError').classList.remove('hidden');return;}
+        choices[snapshot[i].id]=selected.value;
+      }
+      if(epoch!==scopeEpoch||version!==saveSequence||revision!==cloudDoc?.revision){d.close();toast('データが変更されたため、再度競合を確認してください。');return;}
+      if(cloudBusy)return;
+      cloudBusy=true;$('applySyncConflict').disabled=true;
+      try{
+        const latest=await cloud.fetchDoc(scope);
+        if(epoch!==scopeEpoch||version!==saveSequence)return;
+        // Re-evaluate with the current data; do not apply choices to newly changed conflicts.
+        const current=latest&&cloudBase?sync25.reconcile(cloudBase,sharedSnapshot(),normalizedSnapshot(latest.data)):null;
+        if(!current||!sync25.equal(current.conflicts,snapshot)){acceptRemote(latest);d.close();toast('データが更新されました。競合を再確認してください。');return;}
+        if(acceptRemote(latest,choices)){d.close();toast('競合を解決しました。同期します。');await renderAccount();}
+      }catch(e){$('syncConflictError').textContent=e.message;$('syncConflictError').classList.remove('hidden');}
+      finally{if(epoch===scopeEpoch){cloudBusy=false;if(cloudDirty&&!cloudConflict)scheduleCloudSave();}$('applySyncConflict').disabled=false;}
+    };
+    d.showModal();
+  });
   $('syncNow').addEventListener('click',async()=>{
-    cloudAlert='';if(cloudConflict)return accountError('競合しています。最新版を読み込むか、バックアップを取ってから端末の内容で更新してください。');
-    await flushCloud();await checkCloudUpdates();await renderAccount();
+    cloudAlert='';await checkCloudUpdates(true);
+    if(cloudConflict)return accountError('競合しています。変更内容を確認してください。');
+    await flushCloud();await renderAccount();
   });
   $('loadCloudLatest').addEventListener('click',async()=>{
+    if(cloudBusy)return accountError('同期処理中です。少し待ってからもう一度操作してください。');
     if(cloudDirty&&!confirm('端末の未同期データをバックアップに書き出し、クラウドの最新版に切り替えます。よろしいですか？'))return;
+    const epoch=scopeEpoch;cloudBusy=true;
     try{
-      const doc=await cloud.fetchDoc(scope);if(!doc)return accountError('クラウドデータがありません。');
+      const doc=await cloud.fetchDoc(scope);if(epoch!==scopeEpoch)return;if(!doc)return accountError('クラウドデータがありません。');
       if(cloudDirty)downloadJson(`PriceLog-v100-unsynced-${day()}.json`,{format:BACKUP_FORMAT,version:3,data:state});
       cloudDoc={id:doc.id,revision:doc.revision,updated_at:doc.updated_at};
-      state=withDeviceCompare(doc.data,{data:state});cloudDirty=false;cloudConflict=false;cloudAlert='';cacheCloud();renderAll();await renderAccount();
-    }catch(e){accountError(e.message);}
+      state=withDeviceCompare(doc.data,{data:state});cloudBase=normalizedSnapshot(doc.data);lastCloudCheck=Date.now();cloudDirty=false;cloudConflict=false;cloudConflictItems=[];cloudAlert='';cacheCloud();renderAll();await renderAccount();
+    }catch(e){accountError(e.message);}finally{if(epoch===scopeEpoch)cloudBusy=false;}
   });
   $('preferLocalConflict').addEventListener('click',async()=>{
-    if(!cloudConflict)return;
+    if(!cloudConflict||cloudConflictItems.length)return;
     if(!confirm('他の端末の変更が失われる可能性があります。現在のクラウドをバックアップしてから、こちらのデータを優先しますか？'))return;
     try{
       const doc=await cloud.fetchDoc(scope);
       if(doc)downloadJson(`PriceLog-v100-remote-before-overwrite-${day()}.json`,{format:BACKUP_FORMAT,version:3,data:doc.data});
       if(!confirm('クラウドのバックアップを保存できましたか？ この端末の内容をクラウドに上書きします。'))return;
       cloudDoc=doc?{id:doc.id,revision:doc.revision,updated_at:doc.updated_at}:null;
-      cloudConflict=false;cloudAlert='';cloudDirty=true;cacheCloud();await flushCloud();await renderAccount();
+      cloudBase=normalizedSnapshot(doc?.data||emptyState());cloudConflict=false;cloudConflictItems=[];cloudAlert='';cloudDirty=true;cacheCloud();await flushCloud();await renderAccount();
     }catch(e){accountError(e.message);}
   });
   $('importGuestData').addEventListener('click',()=>{
@@ -1460,17 +1722,19 @@
   $('addCompareRow').addEventListener('click',()=>{
     if(!Array.isArray(state.compareRows))state.compareRows=defaultCompare();
     const added={id:newid(),name:'',amount:'',unit:'',price:''};
-    state.compareRows.push(added);save();renderCompare();
+    state.compareRows.push(added);saveDeviceOnly();renderCompare();
     const entry=[...$('compareRows').querySelectorAll('[data-compare-id]')].find(x=>x.dataset.compareId===added.id);
     if(entry){entry.scrollIntoView({block:'nearest',behavior:'smooth'});entry.querySelector('[data-c-field="name"]')?.focus({preventScroll:true});}
   });
   $('compareRows').addEventListener('click',e=>{const b=e.target.closest('[data-remove-compare]');if(!b)return;
     if(state.compareRows.length<=2)return;
     state.compareRows=state.compareRows.filter(x=>x.id!==b.dataset.removeCompare);
-    save();renderCompare();});
+    saveDeviceOnly();renderCompare();});
   const updateCompare=e=>{const field=e.target.dataset.cField;if(!field)return;const row=state.compareRows.find(x=>x.id===e.target.closest('[data-compare-id]')?.dataset.compareId);
-    if(row){row[field]=e.target.value;save();refreshCompare();}};
+    if(row){row[field]=e.target.value;saveDeviceOnly();refreshCompare();}};
   $('compareRows').addEventListener('input',updateCompare);$('compareRows').addEventListener('change',updateCompare);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkCloudUpdates();});
+  window.addEventListener('focus',()=>checkCloudUpdates());
   window.addEventListener('online',async()=>{
     if(currentMode!=='cloud'||!cloudAlert)return;
     try{await cloud.init();const u=await cloud.refreshUser();if(u){currentUser=u;await openCloudScope(scope);}}catch(e){showSaveError(e);}

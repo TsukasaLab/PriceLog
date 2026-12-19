@@ -44,6 +44,12 @@ window.PriceLogCloud100 = (() => {
       .eq('scope_type',f.type).eq(f.column,f.id).limit(1).maybeSingle());
     return d||null;
   }
+  async function fetchMeta(scope){
+    need();if(!user)err('ログインが必要です。');
+    const f=getScopeFilter(scope);
+    return check(await client.from('pricelog_v100_documents').select('id,revision,updated_at')
+      .eq('scope_type',f.type).eq(f.column,f.id).limit(1).maybeSingle())||null;
+  }
   // Optimistic lock: never overwrite a document that was changed on another device.
   async function writeDoc(scope,existing,snapshot){
     need();if(!user)err('ログインが必要です。');
@@ -64,5 +70,14 @@ window.PriceLogCloud100 = (() => {
       return {...d,data:snapshot};
     }catch(e){if(e.code==='23505'){e.code='CONFLICT';e.message='同じ保存先が別の端末で作成されました。自動上書きを中断しました。';}throw e;}
   }
-  return {init,login,register,googleLogin,resetPassword,updatePassword,logout,refreshUser,groups,createGroup,joinGroup,leaveGroup,fetchDoc,writeDoc,getUser:()=>user};
+  // Realtime is an invalidation signal only. Fetch/CAS and RLS remain authoritative.
+  // When publication/connection does not allow events, the app uses its five-second polling fallback.
+  function watchDoc(scope,onChange,onStatus){
+    need();const f=getScopeFilter(scope);
+    const channel=client.channel('pricelog-rev25-'+f.type+'-'+String(f.id)+'-'+Math.random().toString(36).slice(2))
+      .on('postgres_changes',{event:'*',schema:'public',table:'pricelog_v100_documents',filter:f.column+'=eq.'+f.id},()=>onChange())
+      .subscribe(status=>onStatus?.(status));
+    return ()=>{client.removeChannel(channel).catch(()=>{});};
+  }
+  return {init,login,register,googleLogin,resetPassword,updatePassword,logout,refreshUser,groups,createGroup,joinGroup,leaveGroup,fetchDoc,fetchMeta,writeDoc,watchDoc,getUser:()=>user};
 })();
