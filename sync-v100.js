@@ -15,18 +15,19 @@
   const desc=p=>p?[(p.name||p.alias||''),(p.info||''),(p.store||''),p.amount?String(p.amount)+p.unit:'',p.price!==undefined?(price(p)==null?'価格未登録':p.price+'円（'+(p.taxMode==='ex'?'税抜':'税込')+'・税率'+(p.tax??0)+'%）'):'',p.target?'→ '+p.target:'',p.checked!==undefined?(p.checked?'購入済み':'未購入'):''].filter(Boolean).join(' / '):'削除';
   function reconcile(base,local,remote,choices={}){
     const conflicts=[];
-    const details=(p,side)=>desc(p)+(p?.labelId?' / ラベル：'+((side.labels||[]).find(l=>l.id===p.labelId)?.name||'未分類'):'');
+    const details=(p,side)=>desc(p)+(p?.reading?' / よみがな：'+p.reading:'')+(p?.labelId?' / ラベル：'+((side.labels||[]).find(l=>l.id===p.labelId)?.name||'未分類'):'');
     const conflict=(id,title,l,r)=>{if(choices[id]==='local')return 'local';if(choices[id]==='remote')return 'remote';conflicts.push({id,title,local:l,remote:r});return 'remote';};
     const maps={};
     const mergeRows=(field)=>{
       const b=new Map((base[field]||[]).map(p=>[p.id,p])),l=new Map((local[field]||[]).map(p=>[p.id,p])),r=new Map((remote[field]||[]).map(p=>[p.id,p]));
       maps[field]={b,l,r};
       const out=[];
-      const label={products:'商品',labels:'ラベル',memoItems:'買い物メモ',nameAliases:'商品名の別名'}[field]||field;
+      const label={products:'商品',labels:'ラベル',memoItems:'買い物メモ',nameAliases:'商品名の別名',readingOverrides:'よみがな'}[field]||field;
       for(const id of new Set([...r.keys(),...l.keys(),...b.keys()])){
         const B=b.get(id),L=l.get(id),R=r.get(id);let val;
         if(equal(L,B))val=R;
         else if(equal(R,B)||equal(L,R))val=L;
+        else if(field==='readingOverrides'&&L&&R&&norm(L.reading)===norm(R.reading))val=String(L.updatedAt||'')>String(R.updatedAt||'')?L:R;
         else if(!L||!R||!B){
           const choice=conflict(field+':'+id,label+'の変更が競合',details(L,local),details(R,remote));val=choice==='local'?L:R;
         }else if(field==='products'){
@@ -75,7 +76,7 @@
       }
       return out;
     };
-    const out={...remote};for(const field of ['products','labels','memoItems','nameAliases'])out[field]=mergeRows(field);
+    const out={...remote};for(const field of ['products','labels','memoItems','nameAliases','readingOverrides'])out[field]=mergeRows(field);
     const remap=new Map(),productMaps=maps.products;
     const changed=(m,id)=>!equal(m.get(id),productMaps.b.get(id));
     const kept=[],indicesByKey=new Map();

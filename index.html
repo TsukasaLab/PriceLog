@@ -8,16 +8,17 @@
   <link rel="apple-touch-icon" href="./icon-pricelog-v093.png">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src 'self' https://icgwnxppibsbiciuyvjg.supabase.co wss://icgwnxppibsbiciuyvjg.supabase.co https://cdn.jsdelivr.net; form-action 'self'; object-src 'none'; base-uri 'none'; worker-src 'self'; frame-src 'none'">
   <meta name="robots" content="noindex,nofollow">
-  <title>PriceLog Ver.1.00 Rev.25</title>
-  <link rel="stylesheet" href="./v100.css?v=1.00.25">
-  <script src="./cloud-v100.js?v=1.00.25" defer></script>
-  <script src="./sync-v100.js?v=1.00.25" defer></script>
-  <script src="./v100.js?v=1.00.25" defer></script>
+  <title>PriceLog Ver.1.00 Rev.26</title>
+  <link rel="stylesheet" href="./v100.css?v=1.00.26">
+  <script src="./cloud-v100.js?v=1.00.26" defer></script>
+  <script src="./sync-v100.js?v=1.00.26" defer></script>
+  <script src="./reading-v100.js?v=1.00.26" defer></script>
+  <script src="./v100.js?v=1.00.26" defer></script>
 </head>
 <body>
   <div id="authShell" class="auth-shell">
     <section class="auth-card">
-      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.25</small></div></div>
+      <div class="brand auth-brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.26</small></div></div>
       
       <div id="authStart" class="auth-step">
         <h1>利用方法を選択</h1>
@@ -65,7 +66,7 @@
 
   <div id="appShell" class="app-shell hidden">
     <header class="app-header">
-      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.25</small></div></div>
+      <div class="brand"><span class="brandmark brandmark-image"><img src="./icon-pricelog-v093.png" width="42" height="42" alt=""></span><div><strong>PriceLog</strong><small>Ver.1.00 Rev.26</small></div></div>
       <div class="header-actions"><span id="syncStatus" class="sync-status" role="status"></span><button id="openSettings" class="icon-button" type="button" aria-label="設定を開く" title="設定">⚙</button></div>
     </header>
     <div class="app-body">
@@ -173,7 +174,7 @@
       <form id="groupEditForm"><div class="modal-body">
         <div class="v100-group-edit-common">
           <label>種類<input id="groupEditName" maxlength="80" required></label>
-          <label>よみがな<input id="groupEditReading" maxlength="80"></label>
+          <label>よみがな<input id="groupEditReading" maxlength="80" autocomplete="off" placeholder="自動補完・修正可"></label>
           <label>メーカー・商品名（任意）<input id="groupEditInfo" maxlength="80"></label>
           <label>ラベル<select id="groupEditLabel"></select></label>
         </div>
@@ -227,7 +228,7 @@
         <label>価格区分<select id="itemTaxMode"><option value="inc">税込</option><option value="ex">税抜</option></select></label>
         <label>税率<select id="itemTax"><option value="8">8%</option><option value="10">10%</option><option value="0">0%</option></select></label>
         <label class="full-row">種類<input id="itemName" data-suggest="name" autocomplete="off" maxlength="80" placeholder="例：サラダ油"></label>
-        <label class="full-row">よみがな<input id="itemReading" autocomplete="off" maxlength="80" placeholder="例：さらだあぶら（並べ替え用）"></label>
+        <label class="full-row">よみがな<input id="itemReading" autocomplete="off" maxlength="80" placeholder="自動補完・修正可"></label>
         <label class="full-row">メーカー・商品名（任意）<input id="itemInfo" data-suggest="info" autocomplete="off" maxlength="80" placeholder="例：日清キャノーラ油"></label>
         <label>内容量<input id="itemAmount" type="number" min="0.001" step="any" inputmode="decimal" placeholder="例：900"></label>
         <label>単位<input id="itemUnit" data-suggest="unit" autocomplete="off" maxlength="12" placeholder="単位" aria-label="単位（自由入力・登録済み候補あり）"></label>
